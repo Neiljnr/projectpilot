@@ -3,12 +3,17 @@
 import { getAuth } from "../../lib/auth/server";
 
 export async function getAccountSession() {
-  const { data, error } = await getAuth().getSession();
-  if (error) {
-    console.error("Could not retrieve the account session:", error);
-    return { error: "Could not verify your account session." };
+  try {
+    const { data, error } = await getAuth().getSession();
+    if (error) {
+      console.error("Could not retrieve the account session:", error);
+      return { error: "Could not verify your account session." };
+    }
+    return { user: data?.user || null };
+  } catch (error) {
+    console.error("Could not initialize the account session:", error);
+    return { error: error.message || "Could not verify your account session." };
   }
-  return { user: data?.user || null };
 }
 
 export async function registerAccount(formData) {
@@ -24,8 +29,13 @@ export async function registerAccount(formData) {
     return { error: "Use a password between 8 and 128 characters." };
   }
 
-  const { error } = await getAuth().signUp.email({ name, email, password });
-  return error ? { error: error.message || "Could not create your account." } : { success: true };
+  try {
+    const { error } = await getAuth().signUp.email({ name, email, password });
+    return error ? { error: error.message || "Could not create your account." } : { success: true };
+  } catch (error) {
+    console.error("Could not create the account:", error);
+    return { error: error.message || "Could not create your account." };
+  }
 }
 
 export async function signInAccount(formData) {
@@ -37,11 +47,21 @@ export async function signInAccount(formData) {
   }
   if (!password || password.length > 128) return { error: "Enter your password." };
 
-  const { error } = await getAuth().signIn.email({ email, password });
-  return error ? { error: error.message || "Could not sign in." } : { success: true };
+  try {
+    const { error } = await getAuth().signIn.email({ email, password });
+    return error ? { error: error.message || "Could not sign in." } : { success: true };
+  } catch (error) {
+    console.error("Could not sign in:", error);
+    return { error: error.message || "Could not sign in." };
+  }
 }
 
 export async function signOutAccount() {
-  const { error } = await getAuth().signOut();
-  return error ? { error: error.message || "Could not sign out." } : { success: true };
+  try {
+    const { error } = await getAuth().signOut();
+    return error ? { error: error.message || "Could not sign out." } : { success: true };
+  } catch (error) {
+    console.error("Could not sign out:", error);
+    return { error: error.message || "Could not sign out." };
+  }
 }

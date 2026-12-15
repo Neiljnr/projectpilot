@@ -1677,7 +1677,15 @@ export default function Home() {
       }
       sourceFiles.forEach((file) => formData.append("sources", file));
       const response = await fetch("/api/project-documents", { method: "POST", body: formData });
-      const extracted = await response.json();
+      const responseText = await response.text();
+      let extracted;
+      try {
+        extracted = JSON.parse(responseText);
+      } catch {
+        const detail = responseText.trim().slice(0, 200);
+        const status = `Project setup failed (HTTP ${response.status}).`;
+        throw new Error(detail ? `${status} ${detail}` : `${status} The server returned an empty or invalid response.`);
+      }
       if (!response.ok) throw new Error(extracted.error || "Could not read the uploaded documents.");
 
       const projectContext = {
