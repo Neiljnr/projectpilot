@@ -159,14 +159,10 @@ export default function Home() {
 
   // Table Builder State
   const [isTableModalOpen, setIsTableModalOpen] = useState(false);
-  const [tableCaption, setTableCaption] = useState("Table 4.1: Demographic Characteristics of Respondents");
-  const [tableHeaders, setTableHeaders] = useState(["Variable", "Category", "Frequency (N=150)", "Percentage (%)"]);
-  const [tableRowsData, setTableRowsData] = useState([
-    ["Gender", "Male", "85", "56.7%"],
-    ["Gender", "Female", "65", "43.3%"],
-    ["Academic Level", "400 Level", "110", "73.3%"],
-    ["Academic Level", "500 Level", "40", "26.7%"]
-  ]);
+  const [tableCaption, setTableCaption] = useState("Table 1.1: Project Table");
+  const [tableHeaders, setTableHeaders] = useState(["Column 1", "Column 2", "Column 3"]);
+  const [tableRowsData, setTableRowsData] = useState([["", "", ""]]);
+  const [tableError, setTableError] = useState("");
 
   // Diagram Studio State
   const [isDiagramModalOpen, setIsDiagramModalOpen] = useState(false);
@@ -632,41 +628,45 @@ export default function Home() {
   const applyTablePreset = (presetName) => {
     if (presetName === "demographic") {
       setTableCaption(`Table ${currentChapter}.1: Demographic Distribution of Respondents`);
-      setTableHeaders(["Variable", "Category", "Frequency (N=150)", "Percentage (%)"]);
-      setTableRowsData([
-        ["Gender", "Male", "85", "56.7%"],
-        ["Gender", "Female", "65", "43.3%"],
-        ["Academic Level", "400 Level", "110", "73.3%"],
-        ["Academic Level", "500 Level", "40", "26.7%"]
-      ]);
+      setTableHeaders(["Variable", "Category", "Frequency", "Percentage (%)"]);
+      setTableRowsData([["", "", "", ""]]);
     } else if (presetName === "evaluation") {
       setTableCaption(`Table ${currentChapter}.2: Comparative Model Performance Evaluation`);
       setTableHeaders(["Model / Approach", "Accuracy (%)", "Precision", "Recall", "F1-Score"]);
-      setTableRowsData([
-        ["Proposed System", "96.4%", "0.95", "0.96", "0.95"],
-        ["Baseline Model A", "88.2%", "0.86", "0.87", "0.86"],
-        ["Traditional Approach", "79.5%", "0.78", "0.79", "0.78"]
-      ]);
+      setTableRowsData([["", "", "", "", ""]]);
     } else if (presetName === "specs") {
       setTableCaption(`Table ${currentChapter}.3: Hardware and Software System Specifications`);
       setTableHeaders(["Component", "Specification", "Purpose", "Status"]);
-      setTableRowsData([
-        ["Operating System", "Windows 11 / Linux Ubuntu 22.04", "Host Environment", "Verified"],
-        ["Processor", "Intel Core i7 11th Gen @ 3.2GHz", "Model Execution", "Verified"],
-        ["Memory", "16 GB DDR4 RAM", "Data Preprocessing", "Required"],
-        ["Storage", "512 GB NVMe SSD", "Local Dataset Cache", "Required"]
-      ]);
+      setTableRowsData([["", "", "", ""]]);
     } else {
       setTableCaption(`Table ${currentChapter}.1: Custom Project Table`);
       setTableHeaders(["Column 1", "Column 2", "Column 3"]);
-      setTableRowsData([
-        ["Item 1", "Data 1", "Notes 1"],
-        ["Item 2", "Data 2", "Notes 2"]
-      ]);
+      setTableRowsData([["", "", ""]]);
     }
+    setTableError("");
+  };
+
+  const getTableValidationError = () => {
+    if (!tableCaption.trim()) return "Enter a table caption before inserting.";
+    if (tableHeaders.length < 2 || tableHeaders.some((header) => !header.trim())) {
+      return "Add at least two non-empty column headings.";
+    }
+    if (!tableRowsData.length || tableRowsData.some((row) =>
+      !Array.isArray(row) || row.length !== tableHeaders.length ||
+      tableHeaders.some((_, index) => !String(row[index] ?? "").trim())
+    )) {
+      return 'Fill every table cell with your project data, or enter "Not provided" where the value is not available.';
+    }
+    return "";
   };
 
   const handleInsertTableIntoEditor = () => {
+    const validationError = getTableValidationError();
+    if (validationError) {
+      setTableError(validationError);
+      return;
+    }
+    setTableError("");
     const headerLine = `| ${tableHeaders.join(" | ")} |`;
     const sepLine = `| ${tableHeaders.map(() => "---").join(" | ")} |`;
     const rowsLines = tableRowsData.map((row) => `| ${row.join(" | ")} |`).join("\n");
@@ -813,6 +813,8 @@ export default function Home() {
 
   const buildVisualBlock = () => {
     if (visualKind === "table") {
+      const validationError = getTableValidationError();
+      if (validationError) throw new Error(validationError);
       const cleanCell = (value) => String(value ?? "").replace(/\|/g, "/").replace(/\r?\n/g, " ").trim();
       const headerLine = `| ${tableHeaders.map(cleanCell).join(" | ")} |`;
       const separator = `| ${tableHeaders.map(() => "---").join(" | ")} |`;
@@ -4294,6 +4296,10 @@ export default function Home() {
               <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", marginBottom: "16px" }}>
                 Design and populate your academic table. It will be inserted into your chapter and formatted as a genuine Word table upon export.
               </p>
+              <p className="upload-help" role="note">
+                Presets provide column headings only. Enter values from your actual project data; use “Not provided” when a value is unavailable.
+              </p>
+              {tableError && <p className="form-error" role="alert">{tableError}</p>}
 
               <div className="form-group">
                 <label className="form-label">Table Title / Caption</label>
