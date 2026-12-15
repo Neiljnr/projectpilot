@@ -79,6 +79,66 @@ export async function signInAdminAccount(formData) {
   return signInAccount(formData);
 }
 
+export async function requestAdminPasswordReset(formData) {
+  const email = String(formData.get("email") || "").trim().toLowerCase();
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+    return { error: "Enter a valid email address." };
+  }
+  if (!(process.env.ADMIN_EMAILS || "").trim()) {
+    return { error: "Admin password recovery is not configured. Contact the site administrator." };
+  }
+
+  if (!isAdminEmail(email)) return { success: true };
+
+  try {
+    const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    const siteUrl = configuredSiteUrl
+      ? configuredSiteUrl.startsWith("http") ? configuredSiteUrl : `https://${configuredSiteUrl}`
+      : "http://localhost:3000";
+    const redirectTo = new URL("/admin/reset-password", siteUrl).toString();
+    const { error } = await getAuth().requestPasswordReset({ email, redirectTo });
+    if (error) {
+      console.error("Could not request an admin password reset:", error);
+      return { error: "Could not send a reset email right now. Try again later." };
+    }
+
+    return { success: true };
+  } catch (error) {
+    console.error("Could not request an admin password reset:", error);
+    return { error: "Could not send a reset email right now. Try again later." };
+  }
+}
+
+export async function resetAdminPassword(formData) {
+  const token = String(formData.get("token") || "");
+  const password = String(formData.get("password") || "");
+  const confirmPassword = String(formData.get("confirmPassword") || "");
+
+  if (!token || token.length > 2048) {
+    return { error: "This reset link is invalid or has expired." };
+  }
+  if (password.length < 8 || password.length > 128) {
+    return { error: "Use a password between 8 and 128 characters." };
+  }
+  if (password !== confirmPassword) {
+    return { error: "The passwords do not match." };
+  }
+
+  try {
+    const { error } = await getAuth().resetPassword({ newPassword: password, token });
+    if (error) {
+      console.error("Could not reset the admin password:", error);
+      return { error: "This reset link is invalid or has expired. Request a new one." };
+    }
+
+    return { success: true };
+  } catch (error) {
+    console.error("Could not reset the admin password:", error);
+    return { error: "Could not reset the password. Request a new link and try again." };
+  }
+}
+
 export async function signOutAccount() {
   try {
     const { error } = await getAuth().signOut();

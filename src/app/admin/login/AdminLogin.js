@@ -81,6 +81,7 @@ export default function AdminLogin() {
           </button>
         </form>
 
+        <a href="/admin/forgot-password">Forgot your password?</a>
         <p className={styles.loginHint}>Admin access is limited to authorized accounts.</p>
         <a href="/">Return to ProjectPilot</a>
       </section>
