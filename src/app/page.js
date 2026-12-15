@@ -113,6 +113,7 @@ export default function Home() {
   const [accountBusy, setAccountBusy] = useState(false);
   const [accountError, setAccountError] = useState("");
   const [accountNotice, setAccountNotice] = useState("");
+  const [showAccountPassword, setShowAccountPassword] = useState(false);
   const [currentChapter, setCurrentChapter] = useState(1);
   const [editorText, setEditorText] = useState("");
   const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false);
@@ -353,9 +354,11 @@ export default function Home() {
 
       if (accountMode === "sign-up") {
         setAccountMode("sign-in");
+        setShowAccountPassword(false);
         const user = await loadAccountProject();
         if (user) {
           setIsAccountModalOpen(false);
+          setShowAccountPassword(false);
           setActiveView("dashboard");
         } else {
           setAccountNotice("Account created. Sign in to sync your project progress.");
@@ -364,6 +367,7 @@ export default function Home() {
         const user = await loadAccountProject();
         if (user) {
           setIsAccountModalOpen(false);
+          setShowAccountPassword(false);
           setAccountNotice("");
           setActiveView("dashboard");
         } else {
@@ -1653,9 +1657,30 @@ export default function Home() {
 
   const handleCreateProject = async (e) => {
     e.preventDefault();
-    if (!newTitle.trim()) return;
     setFormError("");
     const continuingProject = projectSetupMode === "continue";
+    if (!newTitle.trim()) {
+      setFormError("Enter your working project topic or title.");
+      return;
+    }
+    if (!continuingProject) {
+      const missingDetails = [
+        ["degree level and program", newDegree],
+        ["academic department", newDept],
+        ["university or institution", newInstitution],
+        ["student name", newStudentName],
+        ["matric number", newMatricNumber],
+        ["faculty", newFaculty],
+        ["target submission date", newTargetDate],
+        ["chapter structure", newStructure],
+        ["citation and formatting style", newCitation]
+      ].filter(([, value]) => !String(value).trim());
+
+      if (missingDetails.length > 0) {
+        setFormError(`Complete these required fields: ${missingDetails.map(([label]) => label).join(", ")}.`);
+        return;
+      }
+    }
     if (continuingProject && chapterFiles.some((file) => !file)) {
       setFormError("Upload one document for each of Chapters 1, 2, and 3.");
       return;
@@ -3790,11 +3815,12 @@ export default function Home() {
               </div>
               <div className="modal-body">
                 <div className="form-group">
-                  <label className="form-label">Degree Level & Program</label>
+                  <label className="form-label">Degree Level & Program (required)</label>
                   <select
                     className="form-select"
                     value={newDegree}
                     onChange={(e) => setNewDegree(e.target.value)}
+                    required
                   >
                     <option value="B.Sc. Final Year Project">Undergraduate (B.Sc / B.Tech / B.A)</option>
                     <option value="HND Final Year Capstone">Polytechnic Higher National Diploma (HND)</option>
@@ -3805,7 +3831,7 @@ export default function Home() {
 
                 <div className="project-details-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
                   <div className="form-group">
-                    <label className="form-label">Academic Department</label>
+                    <label className="form-label">Academic Department (required)</label>
                     <input
                       className="form-input"
                       value={newDept}
@@ -3816,7 +3842,7 @@ export default function Home() {
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label">University / Institution</label>
+                    <label className="form-label">University / Institution (required)</label>
                     <input
                       className="form-input"
                       value={newInstitution}
@@ -3829,16 +3855,40 @@ export default function Home() {
 
                 <div className="student-details-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "12px" }}>
                   <div className="form-group">
-                    <label className="form-label" htmlFor="student-name">Student name (optional)</label>
-                    <input id="student-name" className="form-input" value={newStudentName} onChange={(e) => setNewStudentName(e.target.value)} />
+                    <label className="form-label" htmlFor="student-name">
+                      Student name ({projectSetupMode === "new" ? "required" : "optional"})
+                    </label>
+                    <input
+                      id="student-name"
+                      className="form-input"
+                      value={newStudentName}
+                      onChange={(e) => setNewStudentName(e.target.value)}
+                      required={projectSetupMode === "new"}
+                    />
                   </div>
                   <div className="form-group">
-                    <label className="form-label" htmlFor="student-matric">Matric number (optional)</label>
-                    <input id="student-matric" className="form-input" value={newMatricNumber} onChange={(e) => setNewMatricNumber(e.target.value)} />
+                    <label className="form-label" htmlFor="student-matric">
+                      Matric number ({projectSetupMode === "new" ? "required" : "optional"})
+                    </label>
+                    <input
+                      id="student-matric"
+                      className="form-input"
+                      value={newMatricNumber}
+                      onChange={(e) => setNewMatricNumber(e.target.value)}
+                      required={projectSetupMode === "new"}
+                    />
                   </div>
                   <div className="form-group">
-                    <label className="form-label" htmlFor="student-faculty">Faculty (optional)</label>
-                    <input id="student-faculty" className="form-input" value={newFaculty} onChange={(e) => setNewFaculty(e.target.value)} />
+                    <label className="form-label" htmlFor="student-faculty">
+                      Faculty ({projectSetupMode === "new" ? "required" : "optional"})
+                    </label>
+                    <input
+                      id="student-faculty"
+                      className="form-input"
+                      value={newFaculty}
+                      onChange={(e) => setNewFaculty(e.target.value)}
+                      required={projectSetupMode === "new"}
+                    />
                   </div>
                 </div>
 
@@ -3848,13 +3898,22 @@ export default function Home() {
                     <input id="project-supervisor" className="form-input" value={newSupervisor} onChange={(e) => setNewSupervisor(e.target.value)} />
                   </div>
                   <div className="form-group">
-                    <label className="form-label" htmlFor="project-target-date">Target submission date (optional)</label>
-                    <input id="project-target-date" className="form-input" type="date" value={newTargetDate} onChange={(e) => setNewTargetDate(e.target.value)} />
+                    <label className="form-label" htmlFor="project-target-date">
+                      Target submission date ({projectSetupMode === "new" ? "required" : "optional"})
+                    </label>
+                    <input
+                      id="project-target-date"
+                      className="form-input"
+                      type="date"
+                      value={newTargetDate}
+                      onChange={(e) => setNewTargetDate(e.target.value)}
+                      required={projectSetupMode === "new"}
+                    />
                   </div>
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Working Project Topic / Title</label>
+                  <label className="form-label">Working Project Topic / Title (required)</label>
                   <textarea
                     className="form-textarea"
                     rows="3"
@@ -3939,9 +3998,9 @@ export default function Home() {
 
                 <div className="form-group">
                   <label className="form-label" htmlFor="chapter-structure">
-                    {projectSetupMode === "continue" ? "Structure for remaining chapters" : "Chapter structure"}
+                    {projectSetupMode === "continue" ? "Structure for remaining chapters (required)" : "Chapter structure (required)"}
                   </label>
-                  <select id="chapter-structure" className="form-select" value={newStructure} onChange={(e) => setNewStructure(e.target.value)}>
+                  <select id="chapter-structure" className="form-select" value={newStructure} onChange={(e) => setNewStructure(e.target.value)} required>
                     {Object.entries(CHAPTER_STRUCTURES).map(([key, structure]) => (
                       <option key={key} value={key}>{structure.label}</option>
                     ))}
@@ -3959,6 +4018,7 @@ export default function Home() {
                     className="form-select"
                     value={newCitation}
                     onChange={(e) => setNewCitation(e.target.value)}
+                    required
                   >
                     <option value="APA 7th Edition">APA 7th Edition (Standard for Sciences & Social Sciences)</option>
                     <option value="Harvard Referencing">Harvard Referencing System</option>
@@ -4839,7 +4899,13 @@ export default function Home() {
       )}
 
       {isAccountModalOpen && (
-        <div className="modal-overlay" onClick={() => setIsAccountModalOpen(false)}>
+        <div
+          className="modal-overlay"
+          onClick={() => {
+            setIsAccountModalOpen(false);
+            setShowAccountPassword(false);
+          }}
+        >
           <div
             className="modal-card"
             role="dialog"
@@ -4861,7 +4927,10 @@ export default function Home() {
                 type="button"
                 className="btn btn-ghost btn-sm"
                 aria-label="Close account dialog"
-                onClick={() => setIsAccountModalOpen(false)}
+                onClick={() => {
+                  setIsAccountModalOpen(false);
+                  setShowAccountPassword(false);
+                }}
               >
                 ✕
               </button>
@@ -4880,16 +4949,27 @@ export default function Home() {
                 </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="account-password">Password</label>
-                  <input
-                    className="form-input"
-                    id="account-password"
-                    name="password"
-                    type="password"
-                    autoComplete={accountMode === "sign-up" ? "new-password" : "current-password"}
-                    minLength={8}
-                    maxLength={128}
-                    required
-                  />
+                  <div className="password-input-wrapper">
+                    <input
+                      className="form-input"
+                      id="account-password"
+                      name="password"
+                      type={showAccountPassword ? "text" : "password"}
+                      autoComplete={accountMode === "sign-up" ? "new-password" : "current-password"}
+                      minLength={8}
+                      maxLength={128}
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="password-visibility-toggle"
+                      aria-label={showAccountPassword ? "Hide password" : "Show password"}
+                      aria-pressed={showAccountPassword}
+                      onClick={() => setShowAccountPassword((visible) => !visible)}
+                    >
+                      {showAccountPassword ? "Hide" : "Show"}
+                    </button>
+                  </div>
                 </div>
                 <p style={{ color: "var(--text-muted)", fontSize: "0.78rem", marginBottom: "14px" }}>
                   Your project drafts and uploaded-document extracts are stored in your Neon account.
@@ -4911,6 +4991,7 @@ export default function Home() {
                   className="btn btn-ghost btn-sm"
                   onClick={() => {
                     setAccountMode(accountMode === "sign-up" ? "sign-in" : "sign-up");
+                    setShowAccountPassword(false);
                     setAccountError("");
                     setAccountNotice("");
                   }}
