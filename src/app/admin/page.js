@@ -33,7 +33,11 @@ async function AdminPageContent() {
           <div className={styles.eyebrow}>PROJECTPILOT / ADMIN</div>
           <h1>Admin access required</h1>
           <p>{access.error}</p>
-          <a href="/">Return to ProjectPilot</a>
+          {access.status === 401 ? (
+            <a href="/admin/login">Admin sign in</a>
+          ) : (
+            <a href="/">Return to ProjectPilot</a>
+          )}
         </div>
       </main>
     );

@@ -67,6 +67,18 @@ export async function signInAccount(formData) {
   }
 }
 
+export async function signInAdminAccount(formData) {
+  const email = String(formData.get("email") || "").trim().toLowerCase();
+  if (!(process.env.ADMIN_EMAILS || "").trim()) {
+    return { error: "Admin sign-in is not configured." };
+  }
+  if (!isAdminEmail(email)) {
+    return { error: "This account is not authorized to access the admin dashboard." };
+  }
+
+  return signInAccount(formData);
+}
+
 export async function signOutAccount() {
   try {
     const { error } = await getAuth().signOut();

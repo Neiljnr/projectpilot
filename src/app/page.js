@@ -1889,6 +1889,11 @@ export default function Home() {
                 Sign in
               </button>
             )}
+            {!accountUser?.isAdmin && (
+              <a className="btn btn-ghost btn-sm" href="/admin/login">
+                Admin login
+              </a>
+            )}
             <button
               className="btn btn-primary btn-sm"
               onClick={() => setIsNewProjectModalOpen(true)}
