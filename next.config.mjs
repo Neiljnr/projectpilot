@@ -3,6 +3,9 @@ const nextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    agentUpgrade: "security",
+  },
   serverExternalPackages: ["pdf-parse"],
   outputFileTracingIncludes: {
     "/api/project-documents": ["./node_modules/pdfjs-dist/legacy/build/**/*"],

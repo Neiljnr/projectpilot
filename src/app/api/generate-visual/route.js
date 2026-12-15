@@ -1,4 +1,5 @@
 import { GEMINI_TEXT_MODEL, executeWithKeyRotation } from "../../../lib/gemini";
+import { getSignedInUser } from "../../../lib/auth/server";
 import { sanitizeOrConvertMermaid } from "../../../lib/diagram-utils";
 
 export const maxDuration = 120;
@@ -11,6 +12,9 @@ function boundedText(value, maxLength) {
 }
 
 export async function POST(request) {
+  const account = await getSignedInUser();
+  if (account.error) return Response.json({ error: account.error }, { status: account.status });
+
   const clientKey = request.headers.get("x-gemini-api-key");
 
   try {

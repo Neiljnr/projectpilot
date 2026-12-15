@@ -19,3 +19,20 @@ export function getAuth() {
 
   return authInstance;
 }
+
+export async function getSignedInUser() {
+  try {
+    const { data, error } = await getAuth().getSession();
+    if (error) {
+      console.error("Could not verify account session:", error);
+      return { error: "Could not verify your account session.", status: 503 };
+    }
+    if (!data?.user?.id) {
+      return { error: "Sign in to use AI generation.", status: 401 };
+    }
+    return { userId: data.user.id };
+  } catch (error) {
+    console.error("Could not initialize account session verification:", error);
+    return { error: "Could not verify your account session.", status: 503 };
+  }
+}

@@ -1,5 +1,6 @@
 import { countChapterWords } from "../../../lib/word-count";
 import { GEMINI_TEXT_MODEL, executeWithKeyRotation } from "../../../lib/gemini";
+import { getSignedInUser } from "../../../lib/auth/server";
 import { sanitizeOrConvertMermaid, getDefaultChapterFlowchart } from "../../../lib/diagram-utils";
 import { sanitizeAcademicDraft } from "../../../lib/clean-draft";
 
@@ -80,6 +81,9 @@ function cleanAndParseJson(text) {
 }
 
 export async function POST(request) {
+  const account = await getSignedInUser();
+  if (account.error) return Response.json({ error: account.error }, { status: account.status });
+
   const requestBytes = Number(request.headers.get("content-length"));
   if (Number.isFinite(requestBytes) && requestBytes > 4.5 * 1024 * 1024) {
     return Response.json({ error: "The chapter request exceeds the 4.5 MB limit." }, { status: 413 });

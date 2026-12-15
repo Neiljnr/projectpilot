@@ -96,8 +96,19 @@ export function getFormatting(project) {
   const formatting = { ...DEFAULT_FORMATTING, ...Object.fromEntries(Object.entries(project.formatting || {}).filter(([, value]) => value)) };
   const size = parseFloat(formatting.fontSizePt);
   const spacing = parseFloat(formatting.lineSpacing);
+  const allowedFonts = new Set([
+    "Times New Roman",
+    "Arial",
+    "Calibri",
+    "Cambria",
+    "Garamond",
+    "Georgia"
+  ]);
+  const font = typeof formatting.font === "string" && allowedFonts.has(formatting.font.trim())
+    ? formatting.font.trim()
+    : "Times New Roman";
   return {
-    font: formatting.font,
+    font,
     sizePt: Number.isFinite(size) && size >= 8 && size <= 18 ? size : 12,
     spacing: Number.isFinite(spacing) && spacing >= 1 && spacing <= 3 ? spacing : 1.5
   };

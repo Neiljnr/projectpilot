@@ -1,8 +1,12 @@
 import { GEMINI_IMAGE_MODEL, executeWithKeyRotation } from "../../../lib/gemini";
+import { getSignedInUser } from "../../../lib/auth/server";
 
 export const maxDuration = 120;
 
 export async function POST(request) {
+  const account = await getSignedInUser();
+  if (account.error) return Response.json({ error: account.error }, { status: account.status });
+
   const clientKey = request.headers.get("x-gemini-api-key");
 
   try {
