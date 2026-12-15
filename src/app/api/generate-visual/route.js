@@ -1,6 +1,7 @@
 import { GEMINI_TEXT_MODEL, executeWithKeyRotation } from "../../../lib/gemini";
 import { getSignedInUser } from "../../../lib/auth/server";
 import { sanitizeOrConvertMermaid } from "../../../lib/diagram-utils";
+import { recordAiRequest } from "../../../lib/activity";
 
 export const maxDuration = 120;
 
@@ -104,6 +105,16 @@ export async function POST(request) {
         }),
       clientKey
     );
+
+    await recordAiRequest({
+      userId: account.userId,
+      operation: "visual",
+      projectId: project.id,
+      chapterNumber: chapter.number,
+      model: interaction.model || GEMINI_TEXT_MODEL,
+      usage: interaction.usage,
+      keySource: clientKey ? "student_key" : "platform_key"
+    });
 
     let rawText = (interaction.output_text || "").trim();
     if (rawText.startsWith("```")) {

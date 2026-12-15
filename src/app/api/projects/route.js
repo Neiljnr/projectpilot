@@ -1,5 +1,6 @@
-import { neon } from "@neondatabase/serverless";
 import { getAuth } from "../../../lib/auth/server";
+import { getDatabase } from "../../../lib/database";
+import { recordProjectActivity } from "../../../lib/activity";
 
 const MAX_PROJECT_BYTES = 5 * 1024 * 1024;
 
@@ -11,12 +12,6 @@ async function getSignedInUser() {
   }
   if (!data?.user?.id) return { error: "Sign in to save your project.", status: 401 };
   return { userId: data.user.id };
-}
-
-function getDatabase() {
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) throw new Error("Set DATABASE_URL to enable cloud project storage.");
-  return neon(databaseUrl);
 }
 
 export async function GET(request) {
@@ -109,8 +104,16 @@ export async function PUT(request) {
       VALUES (${account.userId}, ${project.id}, ${serialized}::jsonb, now())
       ON CONFLICT (user_id, project_id)
       DO UPDATE SET project = EXCLUDED.project, updated_at = now()
-      RETURNING updated_at, completed_at
+      RETURNING updated_at, completed_at, (xmax = 0) AS created
     `;
+
+    if (rows[0].created) {
+      await recordProjectActivity({
+        userId: account.userId,
+        eventType: "project_created",
+        projectId: project.id
+      });
+    }
 
     return Response.json({
       saved: true,
@@ -154,6 +157,12 @@ export async function PATCH(request) {
       RETURNING completed_at AS "completedAt"
     `;
     if (!rows[0]) return Response.json({ error: "Project not found." }, { status: 404 });
+
+    await recordProjectActivity({
+      userId: account.userId,
+      eventType: completed ? "project_completed" : "project_reopened",
+      projectId
+    });
 
     return Response.json({ projectId, completedAt: rows[0].completedAt });
   } catch (error) {

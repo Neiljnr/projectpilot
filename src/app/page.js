@@ -1481,6 +1481,8 @@ export default function Home() {
         },
         body: JSON.stringify({
           prompt: visual.imagePrompt,
+          projectId: project.id,
+          chapterNumber: currentChapter,
           consent: allowAiProcessing
         })
       });
@@ -1809,6 +1811,11 @@ export default function Home() {
                   Student Dashboard
                 </button>
               </li>
+              {accountUser?.isAdmin && (
+                <li>
+                  <a className="nav-link" href="/admin">Admin Dashboard</a>
+                </li>
+              )}
               <li>
                 <button
                   className={`nav-link ${activeView === "studio" ? "active" : ""}`}

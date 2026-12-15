@@ -1,6 +1,8 @@
 "use server";
 
 import { getAuth } from "../../lib/auth/server";
+import { isAdminEmail } from "../../lib/admin";
+import { recordCurrentAccountActivity } from "../../lib/activity";
 
 export async function getAccountSession() {
   const { data, error } = await getAuth().getSession();
@@ -8,7 +10,10 @@ export async function getAccountSession() {
     console.error("Could not retrieve the account session:", error);
     return { error: "Could not verify your account session." };
   }
-  return { user: data?.user || null };
+  const user = data?.user || null;
+  return {
+    user: user ? { ...user, isAdmin: isAdminEmail(user.email) } : null
+  };
 }
 
 export async function registerAccount(formData) {
@@ -25,7 +30,10 @@ export async function registerAccount(formData) {
   }
 
   const { error } = await getAuth().signUp.email({ name, email, password });
-  return error ? { error: error.message || "Could not create your account." } : { success: true };
+  if (error) return { error: error.message || "Could not create your account." };
+
+  await recordCurrentAccountActivity("account_created");
+  return { success: true };
 }
 
 export async function signInAccount(formData) {
@@ -38,7 +46,10 @@ export async function signInAccount(formData) {
   if (!password || password.length > 128) return { error: "Enter your password." };
 
   const { error } = await getAuth().signIn.email({ email, password });
-  return error ? { error: error.message || "Could not sign in." } : { success: true };
+  if (error) return { error: error.message || "Could not sign in." };
+
+  await recordCurrentAccountActivity("account_signed_in");
+  return { success: true };
 }
 
 export async function signOutAccount() {

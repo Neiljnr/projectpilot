@@ -1,5 +1,6 @@
 import { GEMINI_IMAGE_MODEL, executeWithKeyRotation } from "../../../lib/gemini";
 import { getSignedInUser } from "../../../lib/auth/server";
+import { recordAiRequest } from "../../../lib/activity";
 
 export const maxDuration = 120;
 
@@ -10,7 +11,7 @@ export async function POST(request) {
   const clientKey = request.headers.get("x-gemini-api-key");
 
   try {
-    const { prompt, consent } = await request.json();
+    const { prompt, consent, projectId, chapterNumber } = await request.json();
     if (consent !== true) {
       return Response.json({ error: "Confirm AI processing before generating an image." }, { status: 400 });
     }
@@ -27,6 +28,16 @@ export async function POST(request) {
         }),
       clientKey
     );
+
+    await recordAiRequest({
+      userId: account.userId,
+      operation: "image",
+      projectId,
+      chapterNumber,
+      model: interaction.model || GEMINI_IMAGE_MODEL,
+      usage: interaction.usage,
+      keySource: clientKey ? "student_key" : "platform_key"
+    });
 
     const image = interaction.output_image?.data;
     const mimeType = interaction.output_image?.mime_type || "image/png";

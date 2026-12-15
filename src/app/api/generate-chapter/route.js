@@ -1,6 +1,7 @@
 import { countChapterWords } from "../../../lib/word-count";
 import { GEMINI_TEXT_MODEL, executeWithKeyRotation } from "../../../lib/gemini";
 import { getSignedInUser } from "../../../lib/auth/server";
+import { recordAiRequest } from "../../../lib/activity";
 import { sanitizeOrConvertMermaid, getDefaultChapterFlowchart } from "../../../lib/diagram-utils";
 import { sanitizeAcademicDraft } from "../../../lib/clean-draft";
 
@@ -388,6 +389,16 @@ For mode "supervisor-rewrite", this section does not apply: do not invent, repla
     }),
     clientKey
   );
+
+  await recordAiRequest({
+    userId: account.userId,
+    operation: "chapter",
+    projectId: project?.id,
+    chapterNumber: chapter?.number,
+    model: interaction.model || GEMINI_TEXT_MODEL,
+    usage: interaction.usage,
+    keySource: clientKey ? "student_key" : "platform_key"
+  });
     const content = interaction.output_text;
     if (typeof content !== "string" || !content.trim()) {
       return Response.json({ error: "Gemini returned an empty chapter. Try again." }, { status: 502 });

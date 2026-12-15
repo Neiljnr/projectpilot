@@ -12,7 +12,13 @@ The app supports text-readable/searchable PDF, DOCX, TXT, and Markdown uploads (
 
 ProjectPilot uses Neon Managed Better Auth for email/password accounts and Neon Postgres to save each signed-in user's projects. A Neon project named `projectpilot` with Managed Better Auth is provisioned for this app. Copy its Auth URL from Neon Console → Auth settings into `NEON_AUTH_BASE_URL`; add the database connection string from the project dashboard as `DATABASE_URL`. Generate a unique cookie secret of at least 32 characters for `NEON_AUTH_COOKIE_SECRET`, then restart the app. Keep these server-only values out of `NEXT_PUBLIC_*` variables and source control.
 
-The `projectpilot_projects` table is defined in `migrations/0001-projectpilot-projects.sql` and has already been created in the provisioned database. Apply that migration to any other Neon database before running the app. Signed-in users can view all their saved projects from the Student Dashboard, reopen them, and mark them completed. Browser-only projects are uploaded to the signed-in account the first time a user signs in; signing out removes the cloud project from the current browser session. Guests can continue using local browser saves.
+The `projectpilot_projects` table is defined in `migrations/0001-projectpilot-projects.sql` and has already been created in the provisioned database. Apply migrations `0001` and `0002` to any other Neon database before running the app. Signed-in users can view all their saved projects from the Student Dashboard, reopen them, and mark them completed. Browser-only projects are uploaded to the signed-in account the first time a user signs in; signing out removes the cloud project from the current browser session. Guests can continue using local browser saves.
+
+## Admin activity dashboard
+
+Set the server-only `ADMIN_EMAILS` variable to a comma-separated allowlist of administrator email addresses, then visit `/admin` while signed in with one of those accounts. Apply `migrations/0002-projectpilot-activity.sql` before deploying the dashboard. The dashboard records account creation/sign-in, successful Gemini requests, project creation/completion events, and project saves as a last-activity signal. It stores request metadata and token totals, never prompts, chapter text, or uploaded-document contents. Activity and AI usage are available only from the migration's deployment onward; historical Gemini usage cannot be reconstructed.
+
+Gemini cost figures are estimates using published standard paid-tier rates for supported models, based on reported token usage. They are not invoice totals and do not account for free-tier allowances, discounts, or other billing adjustments. Unsupported models or missing usage metadata are shown as unpriced requests. The app does not have a separate credit balance, so the dashboard reports AI request counts and token usage instead of inventing credit totals. Guest browser-only projects are not visible in the dashboard.
 
 The database stores project drafts and extracted text from uploaded documents. Account owners can access their own saved project; treat the contents as private academic work and avoid using shared devices without signing out.
 
@@ -32,6 +38,6 @@ Open [http://localhost:3000](http://localhost:3000).
 ## Deploying to Vercel
 
 1. Push the repository to GitHub and import it at https://vercel.com/new (Framework: Next.js).
-2. Add these Environment Variables (Production, Preview): `GEMINI_API_KEY`, `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET` (32+ characters). Optional: `GEMINI_MODEL`, `GEMINI_IMAGE_MODEL`.
+2. Add these Environment Variables (Production, Preview): `GEMINI_API_KEY`, `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET` (32+ characters), and `ADMIN_EMAILS` for admin dashboard access. Optional: `GEMINI_MODEL`, `GEMINI_IMAGE_MODEL`.
 3. Deploy, then add the Vercel domain to Neon Auth's trusted domains.
 4. Vercel limits request bodies to about 4.5 MB, so document uploads are capped at 4 MB in total.
