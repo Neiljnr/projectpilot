@@ -79,6 +79,32 @@ export async function signInAdminAccount(formData) {
   return signInAccount(formData);
 }
 
+export async function requestAdminMagicLink(formData) {
+  const email = String(formData.get("email") || "").trim().toLowerCase();
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+    return { error: "Enter a valid email address." };
+  }
+  if (!(process.env.ADMIN_EMAILS || "").trim()) {
+    return { error: "Admin sign-in is not configured." };
+  }
+
+  if (!isAdminEmail(email)) return { success: true };
+
+  try {
+    const { error } = await getAuth().signIn.magicLink({ email, callbackURL: "/admin" });
+    if (error) {
+      console.error("Could not request an admin magic link:", error);
+      return { error: "Could not send a sign-in link right now. Try again later." };
+    }
+
+    return { success: true };
+  } catch (error) {
+    console.error("Could not request an admin magic link:", error);
+    return { error: "Could not send a sign-in link right now. Try again later." };
+  }
+}
+
 export async function requestAdminPasswordReset(formData) {
   const email = String(formData.get("email") || "").trim().toLowerCase();
 
