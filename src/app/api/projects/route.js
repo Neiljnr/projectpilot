@@ -1,18 +1,8 @@
-import { getAuth } from "../../../lib/auth/server";
+import { getSignedInUser } from "../../../lib/auth/server";
 import { getDatabase } from "../../../lib/database";
 import { recordProjectActivity } from "../../../lib/activity";
 
 const MAX_PROJECT_BYTES = 5 * 1024 * 1024;
-
-async function getSignedInUser() {
-  const { data, error } = await getAuth().getSession();
-  if (error) {
-    console.error("Could not verify the project owner session:", error);
-    return { error: "Could not verify your account session.", status: 503 };
-  }
-  if (!data?.user?.id) return { error: "Sign in to save your project.", status: 401 };
-  return { userId: data.user.id };
-}
 
 export async function GET(request) {
   try {

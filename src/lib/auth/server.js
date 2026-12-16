@@ -1,4 +1,6 @@
 import { createNeonAuth } from "@neondatabase/auth/next/server";
+import { getDatabase } from "../database";
+import { isAdminUser } from "../admin";
 
 let authInstance;
 
@@ -30,7 +32,20 @@ export async function getSignedInUser() {
     if (!data?.user?.id) {
       return { error: "Sign in to use AI generation.", status: 401 };
     }
-    return { userId: data.user.id };
+    const user = data.user;
+    let isAdmin = false;
+    try { isAdmin = await isAdminUser(user); } catch (error) {
+      console.error("Could not verify account access role:", error);
+      return { error: "Could not verify your account access.", status: 503 };
+    }
+    if (!isAdmin) {
+      const sql = getDatabase();
+      const rows = await sql`SELECT status FROM projectpilot_waitlist WHERE user_id = ${user.id} LIMIT 1`;
+      if (rows[0]?.status !== "approved") {
+        return { error: "Your account is on the waitlist while we finish updates.", status: 403, waitlisted: true };
+      }
+    }
+    return { userId: user.id };
   } catch (error) {
     console.error("Could not initialize account session verification:", error);
     return { error: "Could not verify your account session.", status: 503 };

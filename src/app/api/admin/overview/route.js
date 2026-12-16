@@ -11,11 +11,13 @@ export async function GET() {
 
   try {
     const sql = getDatabase();
-    const [userRows, projectRows, usageRows, activityRows, trackingRows] = await Promise.all([
+    const [userRows, projectRows, usageRows, activityRows, trackingRows, waitlistRows, pageViewRows] = await Promise.all([
       sql`
-        SELECT id::text AS "userId", name, email, "createdAt" AS "createdAt"
-        FROM neon_auth."user"
-        ORDER BY "createdAt" DESC
+        SELECT u.id::text AS "userId", u.name, u.email, u."createdAt" AS "createdAt",
+          COALESCE(w.status, 'pending') AS "accessStatus"
+        FROM neon_auth."user" u
+        LEFT JOIN projectpilot_waitlist w ON w.user_id = u.id::text
+        ORDER BY u."createdAt" DESC
       `,
       sql`
         SELECT
@@ -112,8 +114,34 @@ export async function GET() {
         ORDER BY a.created_at DESC
         LIMIT 100
       `,
-      sql`SELECT MIN(created_at) AS "trackingStartedAt" FROM projectpilot_activity`
+      sql`SELECT MIN(created_at) AS "trackingStartedAt" FROM projectpilot_activity`,
+      sql`
+        SELECT u.id::text AS "userId", u.name, u.email, w.requested_at AS "requestedAt"
+        FROM projectpilot_waitlist w
+        JOIN neon_auth."user" u ON u.id::text = w.user_id
+        WHERE w.status = 'pending'
+          AND NOT EXISTS (
+            SELECT 1 FROM projectpilot_admins a WHERE a.user_id = w.user_id
+          )
+        ORDER BY w.requested_at ASC
+      `,
+      sql`
+        SELECT COUNT(*)::int AS "totalViews",
+          COUNT(DISTINCT visitor_hash)::int AS "uniqueVisitors",
+          COUNT(*) FILTER (WHERE created_at >= now() - interval '30 days')::int AS "views30Days",
+          COUNT(DISTINCT visitor_hash) FILTER (WHERE created_at >= now() - interval '30 days')::int AS "visitors30Days",
+          MIN(created_at) AS "trackingStartedAt"
+        FROM projectpilot_page_views
+      `
     ]);
+
+    const configuredAdminEmails = (process.env.ADMIN_EMAILS || "")
+      .split(/[,;\n\r]+/)
+      .map((email) => email.trim().toLowerCase())
+      .filter(Boolean);
+    const pendingWaitlistRows = waitlistRows.filter(
+      (user) => !configuredAdminEmails.includes(String(user.email || "").toLowerCase())
+    );
 
     const projectsByUser = new Map();
     for (const project of projectRows) {
@@ -192,6 +220,11 @@ export async function GET() {
       {
         summary: {
           totalUsers: users.length,
+          pendingWaitlist: pendingWaitlistRows.length,
+          totalPageViews: Number(pageViewRows[0]?.totalViews || 0),
+          uniqueVisitors: Number(pageViewRows[0]?.uniqueVisitors || 0),
+          pageViews30Days: Number(pageViewRows[0]?.views30Days || 0),
+          visitors30Days: Number(pageViewRows[0]?.visitors30Days || 0),
           activeUsers30Days: users.filter(
             (user) => user.lastActivityAt && now - Date.parse(user.lastActivityAt) <= 30 * 24 * 60 * 60 * 1000
           ).length,
@@ -218,8 +251,10 @@ export async function GET() {
           unpricedRequests: total("unpricedRequests")
         },
         users,
+        waitlist: pendingWaitlistRows,
         activities: activityRows,
-        trackingStartedAt: trackingRows[0]?.trackingStartedAt || null
+        trackingStartedAt: trackingRows[0]?.trackingStartedAt || null,
+        pageTrackingStartedAt: pageViewRows[0]?.trackingStartedAt || null
       },
       { headers: { "Cache-Control": "no-store" } }
     );

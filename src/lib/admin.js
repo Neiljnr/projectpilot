@@ -1,5 +1,4 @@
 import { unstable_rethrow } from "next/navigation";
-import { getAuth } from "./auth/server";
 import { getDatabase } from "./database";
 
 export function hasAdminConfiguration() {
@@ -55,6 +54,7 @@ export async function getAdminAccess() {
   }
 
   try {
+    const { getAuth } = await import("./auth/server");
     const { data, error } = await getAuth().getSession();
     if (error) {
       console.error("Could not verify the admin session:", error);

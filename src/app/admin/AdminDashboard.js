@@ -76,6 +76,22 @@ export default function AdminDashboard() {
   });
   const summary = data?.summary;
 
+  const approveWaitlistUser = async (userId) => {
+    setError("");
+    try {
+      const response = await fetch("/api/admin/waitlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not approve this account.");
+      await loadDashboard();
+    } catch (approveError) {
+      setError(approveError.message || "Could not approve this account.");
+    }
+  };
+
   return (
     <main className={styles.page}>
       <div className={styles.shell}>
@@ -106,6 +122,9 @@ export default function AdminDashboard() {
 
         <section className={styles.metrics} aria-label="Platform metrics">
           <Metric label="Registered accounts" value={summary?.totalUsers ?? "—"} detail="All accounts" />
+          <Metric label="Waitlist" value={summary?.pendingWaitlist ?? "—"} detail="Waiting for approval" />
+          <Metric label="Page visits" value={summary?.totalPageViews ?? "—"} detail={`${summary?.uniqueVisitors ?? 0} unique visitors`} />
+          <Metric label="Visits in 30 days" value={summary?.pageViews30Days ?? "—"} detail={`${summary?.visitors30Days ?? 0} unique visitors`} />
           <Metric label="Active accounts" value={summary?.activeUsers30Days ?? "—"} detail="Saved or AI activity in 30 days" />
           <Metric label="Saved projects" value={summary?.totalProjects ?? "—"} detail={`${summary?.completedProjects ?? 0} marked complete`} />
           <Metric label="Successful AI requests" value={summary?.aiRequests ?? "—"} detail={`${Number(summary?.inputTokens || 0).toLocaleString()} input · ${Number(summary?.outputTokens || 0).toLocaleString()} output tokens`} />
@@ -117,6 +136,35 @@ export default function AdminDashboard() {
             {summary.unpricedRequests} successful AI request{summary.unpricedRequests === 1 ? "" : "s"} had no supported usage-based price estimate.
           </p>
         )}
+
+        <section className={styles.panel}>
+          <div className={styles.panelHeader}>
+            <div>
+              <h2>Waitlist approvals</h2>
+              <p>Approve an account when you are ready to grant full ProjectPilot access.</p>
+            </div>
+          </div>
+          {data?.waitlist?.length ? (
+            <div className={styles.activityList}>
+              {data.waitlist.map((user) => (
+                <article className={styles.activityItem} key={user.userId}>
+                  <div className={styles.activityBody}>
+                    <strong>{user.name || "Unnamed account"}</strong>
+                    <span>{user.email}</span>
+                  </div>
+                  <div className={styles.activityMeta}>
+                    <time dateTime={user.requestedAt}>{formatDate(user.requestedAt)}</time>
+                    <button className={styles.refreshButton} type="button" onClick={() => approveWaitlistUser(user.userId)}>
+                      Grant access
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className={styles.emptyState}>No accounts are waiting for approval.</div>
+          )}
+        </section>
 
         <section className={styles.panel}>
           <div className={styles.panelHeader}>
@@ -157,6 +205,7 @@ export default function AdminDashboard() {
                       <td>
                         <strong>{user.name || "Unnamed account"}</strong>
                         <span className={styles.secondaryText}>{user.email}</span>
+                        <span className={styles.secondaryText}>{user.accessStatus === "approved" ? "Access granted" : "Waitlisted"}</span>
                       </td>
                       <td>
                         {user.projects.length ? (

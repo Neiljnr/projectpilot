@@ -222,6 +222,11 @@ export default function Home() {
     }
 
     setAccountUser(user);
+    if (user.accessStatus !== "approved" && !user.isAdmin) {
+      setAccountReady(false);
+      setSavedProjects([]);
+      return user;
+    }
     const fetchProjects = async () => {
       const response = await fetch("/api/projects");
       const result = await response.json();
@@ -361,7 +366,7 @@ export default function Home() {
           setShowAccountPassword(false);
           setActiveView("dashboard");
         } else {
-          setAccountNotice("Account created. Sign in to sync your project progress.");
+          setAccountNotice("Account created and added to the waitlist. Sign in to check your access status.");
         }
       } else {
         const user = await loadAccountProject();
@@ -429,6 +434,7 @@ export default function Home() {
   // Load from localStorage on mount
   useEffect(() => {
     setMounted(true);
+    fetch("/api/page-view?path=%2F", { method: "POST", keepalive: true }).catch(() => {});
     // Query API key pool status
     fetch("/api/api-status")
       .then((res) => res.json())
@@ -1777,6 +1783,23 @@ export default function Home() {
 
   if (!mounted) {
     return null;
+  }
+
+  if (accountUser && accountUser.accessStatus !== "approved" && !accountUser.isAdmin) {
+    return (
+      <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "var(--background, #080b14)" }}>
+        <section style={{ width: "min(560px, 100%)", padding: 36, borderRadius: 18, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", textAlign: "center" }}>
+          <div style={{ color: "var(--cyan-400)", fontSize: "0.75rem", letterSpacing: "0.12em", fontWeight: 700 }}>PROJECTPILOT / EARLY ACCESS</div>
+          <h1 style={{ color: "#fff", margin: "14px 0 10px" }}>You’re on the waitlist</h1>
+          <p style={{ color: "var(--text-secondary)", lineHeight: 1.6 }}>Thanks for signing up. We’re finishing updates before opening full access. Your account will be approved when ProjectPilot is ready.</p>
+          <p style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>Signed in as {accountUser.email}</p>
+          <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap", marginTop: 24 }}>
+            <button className="btn btn-secondary" type="button" onClick={() => window.location.reload()}>Check access</button>
+            <button className="btn btn-ghost" type="button" onClick={handleAccountSignOut} disabled={accountBusy}>{accountBusy ? "Please wait…" : "Sign out"}</button>
+          </div>
+        </section>
+      </main>
+    );
   }
 
   return (
