@@ -261,7 +261,7 @@ export async function GET() {
   } catch (error) {
     console.error("Could not load the admin activity dashboard:", error);
     return Response.json(
-      { error: "Could not load the dashboard. Verify the database connection and apply migration 0002." },
+      { error: "Could not load dashboard data. Check the database connection and verify migrations 0001–0004 are applied." },
       { status: 503, headers: { "Cache-Control": "no-store" } }
     );
   }

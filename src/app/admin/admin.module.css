@@ -117,9 +117,16 @@
 
 .metrics {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
   margin-bottom: 20px;
+  width: 100%;
+  min-width: 0;
+}
+
+.notice p {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .metric {

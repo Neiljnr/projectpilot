@@ -1797,6 +1797,7 @@ export default function Home() {
             <button className="btn btn-secondary" type="button" onClick={() => window.location.reload()}>Check access</button>
             <button className="btn btn-ghost" type="button" onClick={handleAccountSignOut} disabled={accountBusy}>{accountBusy ? "Please wait…" : "Sign out"}</button>
           </div>
+          <a href="/admin/login" style={{ display: "inline-block", marginTop: 22, color: "var(--cyan-400)" }}>Admin login</a>
         </section>
       </main>
     );
