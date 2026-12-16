@@ -143,6 +143,9 @@ export default function Home() {
   const [sourceResults, setSourceResults] = useState([]);
   const [isSearchingSources, setIsSearchingSources] = useState(false);
   const [sourceSearchError, setSourceSearchError] = useState("");
+  const [relatedSourceResults, setRelatedSourceResults] = useState([]);
+  const [isSuggestingSources, setIsSuggestingSources] = useState(false);
+  const [relatedSourceError, setRelatedSourceError] = useState("");
   const diagramPreviewRef = useRef(null);
 
   // Word-friendly Editor & Preview State
@@ -208,6 +211,8 @@ export default function Home() {
     setProject(loadedProject || EMPTY_PROJECT);
     setEditorText(loadedProject?.chapters?.[currentChapter]?.content || "");
     setProjectContext(loadedProject?.projectContext || null);
+    setRelatedSourceResults([]);
+    setRelatedSourceError("");
   };
 
   const loadAccountProject = async () => {
@@ -1457,6 +1462,40 @@ export default function Home() {
     }
   };
 
+  const suggestRelatedSources = async () => {
+    const sourceNames = (projectContext?.sources || [])
+      .map((source) => (typeof source.name === "string" ? source.name : "").replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim())
+      .filter(Boolean);
+    const searchTerms = [
+      project.title,
+      project.chapters[currentChapter]?.title,
+      ...sourceNames
+    ].filter(Boolean);
+    const query = searchTerms.join(" ").slice(0, 200).trim();
+
+    if (query.trim().length < 3) {
+      setRelatedSourceError("Add a project title or upload source documents to get related suggestions.");
+      return;
+    }
+
+    setRelatedSourceError("");
+    setRelatedSourceResults([]);
+    setIsSuggestingSources(true);
+    try {
+      const response = await fetch(`/api/find-sources?q=${encodeURIComponent(query)}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Related document search failed.");
+      setRelatedSourceResults(data.results);
+      if (data.results.length === 0) {
+        setRelatedSourceError("No matching scholarly works found. Try the manual search below.");
+      }
+    } catch (error) {
+      setRelatedSourceError(error.message || "Related document search failed.");
+    } finally {
+      setIsSuggestingSources(false);
+    }
+  };
+
   const approvedReferences = project.references || [];
   const addReference = (work) => {
     if (approvedReferences.some((reference) => reference.doi === work.doi)) return;
@@ -1753,6 +1792,8 @@ export default function Home() {
 
       setProject(newPrj);
       setProjectContext(projectContext);
+      setRelatedSourceResults([]);
+      setRelatedSourceError("");
       const nextChapter = continuingProject ? 4 : 1;
       setCurrentChapter(nextChapter);
       setEditorText(chapters[nextChapter]?.content || "");
@@ -3526,6 +3567,45 @@ export default function Home() {
               
               <label className="form-label" htmlFor="appendices" style={{ marginTop: "14px" }}>Appendices (questionnaires, raw data, letters, code; start each with &ldquo;Appendix A&rdquo;)</label>
               <textarea id="appendices" className="refinement-input" rows="4" value={project.appendices || ""} onChange={(e) => persistProject({ ...project, appendices: e.target.value })} />
+            </div>
+
+            <div className="ai-card">
+              <h4>Related document suggestions</h4>
+              <p className="visual-plan-note">
+                Find scholarly works related to this project, the current chapter, and uploaded source filenames. Only these topic terms are sent to OpenAlex; document contents are not. Suggestions are never added automatically.
+              </p>
+              <button
+                type="button"
+                className="ai-tool-button"
+                onClick={suggestRelatedSources}
+                disabled={!projectContext || isSuggestingSources}
+              >
+                {isSuggestingSources ? "Finding related works..." : "Suggest related documents"}
+              </button>
+              {!projectContext && (
+                <p className="visual-plan-note">Upload project documents to get suggestions based on your materials.</p>
+              )}
+              {relatedSourceError && <p className="form-error" role="alert">{relatedSourceError}</p>}
+              {relatedSourceResults.map((work) => {
+                const isAdded = approvedReferences.some((reference) => reference.doi === work.doi);
+                return (
+                  <div className="visual-plan-item" key={work.doi}>
+                    <strong>{work.title}</strong>
+                    <span>{formatReference(work, project.citationStyle)}</span>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => addReference(work)}
+                      disabled={isAdded}
+                    >
+                      {isAdded ? "Added to references" : "Add to references"}
+                    </button>
+                  </div>
+                );
+              })}
+              <p className="visual-plan-note">
+                Adding a work saves its citation and abstract to project references for chapter-writing context; its full text is not downloaded.
+              </p>
             </div>
 
             <div className="ai-card">
