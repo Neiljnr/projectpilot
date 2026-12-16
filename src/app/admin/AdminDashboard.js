@@ -1,0 +1,297 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import styles from "./admin.module.css";
+
+function formatCurrency(value) {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 4,
+    maximumFractionDigits: 4
+  }).format(Number(value) || 0);
+}
+
+function formatEstimate(value) {
+  return value == null ? "—" : formatCurrency(value);
+}
+
+function formatDate(value) {
+  if (!value) return "No activity recorded";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "No activity recorded"
+    : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+function activityLabel(activity) {
+  if (activity.eventType === "ai_request") {
+    const operation = {
+      chapter: "Chapter assistance",
+      outline: "Guideline outline",
+      abstract: "Abstract generation",
+      visual: "Visual or table",
+      image: "Image generation"
+    }[activity.operation] || "AI request";
+    return activity.chapterNumber
+      ? `${operation} · Chapter ${activity.chapterNumber}`
+      : operation;
+  }
+  if (activity.eventType === "project_created") return "Project created";
+  if (activity.eventType === "project_completed") return "Project marked complete";
+  if (activity.eventType === "project_reopened") return "Project reopened";
+  if (activity.eventType === "account_created") return "Account created";
+  if (activity.eventType === "account_signed_in") return "Signed in";
+  return "Platform activity";
+}
+
+export default function AdminDashboard() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/admin/overview", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not load the dashboard.");
+      setData(result);
+    } catch (loadError) {
+      setError(loadError.message || "Could not load the dashboard.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
+  const visibleUsers = (data?.users || []).filter((user) => {
+    const query = search.trim().toLowerCase();
+    return !query || `${user.name || ""} ${user.email || ""}`.toLowerCase().includes(query);
+  });
+  const summary = data?.summary;
+
+  const approveWaitlistUser = async (userId) => {
+    setError("");
+    try {
+      const response = await fetch("/api/admin/waitlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not approve this account.");
+      await loadDashboard();
+    } catch (approveError) {
+      setError(approveError.message || "Could not approve this account.");
+    }
+  };
+
+  return (
+    <main className={styles.page}>
+      <div className={styles.shell}>
+        <header className={styles.header}>
+          <div>
+            <div className={styles.eyebrow}>PROJECTPILOT / OPERATIONS</div>
+            <h1>Platform dashboard</h1>
+            <p>Account activity, project progress, and estimated Gemini usage.</p>
+          </div>
+          <div className={styles.headerActions}>
+            <a className={styles.backLink} href="/">← Back to platform</a>
+            <button className={styles.refreshButton} type="button" onClick={loadDashboard} disabled={loading}>
+              {loading ? "Refreshing…" : "Refresh"}
+            </button>
+          </div>
+        </header>
+
+        <div className={styles.notice}>
+          <span className={styles.noticeDot} />
+          <p>
+            Usage and activity are recorded from deployment onward. Cost figures are estimates at Google&apos;s
+            published standard paid-tier rates, not invoice totals; free-tier usage, discounts, cached pricing,
+            and key-owner billing can change actual charges.
+          </p>
+        </div>
+
+        {error && <div className={styles.error} role="alert">{error}</div>}
+
+        <section className={styles.metrics} aria-label="Platform metrics">
+          <Metric label="Registered accounts" value={summary?.totalUsers ?? "—"} detail="All accounts" />
+          <Metric label="Waitlist" value={summary?.pendingWaitlist ?? "—"} detail="Waiting for approval" />
+          <Metric label="Page visits" value={summary?.totalPageViews ?? "—"} detail={`${summary?.uniqueVisitors ?? 0} unique visitors`} />
+          <Metric label="Visits in 30 days" value={summary?.pageViews30Days ?? "—"} detail={`${summary?.visitors30Days ?? 0} unique visitors`} />
+          <Metric label="Active accounts" value={summary?.activeUsers30Days ?? "—"} detail="Saved or AI activity in 30 days" />
+          <Metric label="Saved projects" value={summary?.totalProjects ?? "—"} detail={`${summary?.completedProjects ?? 0} marked complete`} />
+          <Metric label="Successful AI requests" value={summary?.aiRequests ?? "—"} detail={`${Number(summary?.inputTokens || 0).toLocaleString()} input · ${Number(summary?.outputTokens || 0).toLocaleString()} output tokens`} />
+          <Metric label="Estimated provider cost" value={summary ? formatEstimate(summary.estimatedCostUsd) : "—"} detail={`${formatEstimate(summary?.platformCostUsd)} platform keys · ${formatEstimate(summary?.studentKeyCostUsd)} student keys`} />
+        </section>
+
+        {summary?.unpricedRequests > 0 && (
+          <p className={styles.unpricedNote}>
+            {summary.unpricedRequests} successful AI request{summary.unpricedRequests === 1 ? "" : "s"} had no supported usage-based price estimate.
+          </p>
+        )}
+
+        <section className={styles.panel}>
+          <div className={styles.panelHeader}>
+            <div>
+              <h2>Waitlist approvals</h2>
+              <p>Approve an account when you are ready to grant full ProjectPilot access.</p>
+            </div>
+          </div>
+          {data?.waitlist?.length ? (
+            <div className={styles.activityList}>
+              {data.waitlist.map((user) => (
+                <article className={styles.activityItem} key={user.userId}>
+                  <div className={styles.activityBody}>
+                    <strong>{user.name || "Unnamed account"}</strong>
+                    <span>{user.email}</span>
+                  </div>
+                  <div className={styles.activityMeta}>
+                    <time dateTime={user.requestedAt}>{formatDate(user.requestedAt)}</time>
+                    <button className={styles.refreshButton} type="button" onClick={() => approveWaitlistUser(user.userId)}>
+                      Grant access
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className={styles.emptyState}>No accounts are waiting for approval.</div>
+          )}
+        </section>
+
+        <section className={styles.panel}>
+          <div className={styles.panelHeader}>
+            <div>
+              <h2>Users and project progress</h2>
+              <p>Progress is based on saved chapters containing text.</p>
+            </div>
+            <label className={styles.search}>
+              <span className={styles.visuallyHidden}>Search users</span>
+              <input
+                type="search"
+                placeholder="Search name or email"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </label>
+          </div>
+          {loading && !data ? (
+            <div className={styles.emptyState}>Loading account activity…</div>
+          ) : visibleUsers.length === 0 ? (
+            <div className={styles.emptyState}>{search ? "No accounts match your search." : "No registered users yet."}</div>
+          ) : (
+            <div className={styles.tableWrap}>
+              <table className={styles.userTable}>
+                <thead>
+                  <tr>
+                    <th>Account</th>
+                    <th>Projects / stage</th>
+                    <th>AI requests</th>
+                    <th>Tokens in / out</th>
+                    <th>Est. cost</th>
+                    <th>Last activity</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleUsers.map((user) => (
+                    <tr key={user.userId}>
+                      <td>
+                        <strong>{user.name || "Unnamed account"}</strong>
+                        <span className={styles.secondaryText}>{user.email}</span>
+                        <span className={styles.secondaryText}>{user.accessStatus === "approved" ? "Access granted" : "Waitlisted"}</span>
+                      </td>
+                      <td>
+                        {user.projects.length ? (
+                          <div className={styles.projectList}>
+                            {user.projects.map((project) => (
+                              <div className={styles.projectItem} key={project.id}>
+                                <span className={styles.projectTitle}>{project.title || "Untitled project"}</span>
+                                <span className={styles.stage}>{project.stage}</span>
+                                <div className={styles.progressTrack} aria-label={`${project.completionPercent}% of chapters have saved content`}>
+                                  <span style={{ width: `${project.completionPercent}%` }} />
+                                </div>
+                                <small>{project.chaptersWithContent}/{project.totalChapters} chapters · {project.completionPercent}%</small>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className={styles.secondaryText}>No saved project</span>
+                        )}
+                      </td>
+                      <td>{user.aiRequests.toLocaleString()}</td>
+                      <td>{user.inputTokens.toLocaleString()} / {user.outputTokens.toLocaleString()}</td>
+                      <td>
+                        {formatEstimate(user.estimatedCostUsd)}
+                        {user.unpricedRequests > 0 && <span className={styles.secondaryText}>{user.unpricedRequests} unpriced</span>}
+                      </td>
+                      <td>{formatDate(user.lastActivityAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <section className={styles.panel}>
+          <div className={styles.panelHeader}>
+            <div>
+              <h2>Recent activity</h2>
+              <p>Latest 100 tracked actions; document contents are never included.</p>
+            </div>
+          </div>
+          {loading && !data ? (
+            <div className={styles.emptyState}>Loading recent activity…</div>
+          ) : data?.activities?.length ? (
+            <div className={styles.activityList}>
+              {data.activities.map((activity) => (
+                <article className={styles.activityItem} key={activity.id}>
+                  <span className={styles.activityMarker} />
+                  <div className={styles.activityBody}>
+                    <strong>{activityLabel(activity)}</strong>
+                    <span>{activity.name || activity.email || "Unknown account"} · {activity.email || "No email"}</span>
+                    {activity.projectTitle && <small>{activity.projectTitle}</small>}
+                  </div>
+                  <div className={styles.activityMeta}>
+                    {activity.eventType === "ai_request" && (
+                      <>
+                        <span>{Number(activity.inputTokens || 0).toLocaleString()} in / {Number(activity.outputTokens || 0).toLocaleString()} out</span>
+                        <span>{activity.estimatedCostUsd == null ? "Unpriced" : formatCurrency(activity.estimatedCostUsd)}</span>
+                      </>
+                    )}
+                    <time dateTime={activity.createdAt}>{formatDate(activity.createdAt)}</time>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className={styles.emptyState}>No activity has been recorded yet.</div>
+          )}
+        </section>
+
+        <footer className={styles.footer}>
+          Tracking starts when this version is deployed
+          {data?.trackingStartedAt ? ` · first recorded event ${formatDate(data.trackingStartedAt)}` : ""}.
+          Historical AI usage is not available.
+        </footer>
+      </div>
+    </main>
+  );
+}
+
+function Metric({ label, value, detail }) {
+  return (
+    <article className={styles.metric}>
+      <span>{label}</span>
+      <strong>{value}</strong>
+      <small>{detail}</small>
+    </article>
+  );
+}

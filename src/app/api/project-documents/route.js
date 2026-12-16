@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
+import { getSignedInUser } from "../../../lib/auth/server";
 
 PDFParse.setWorker(
   pathToFileURL(join(process.cwd(), "node_modules", "pdfjs-dist", "legacy", "build", "pdf.worker.mjs")).href
@@ -85,6 +86,8 @@ function shortenSourcesCombined(sources, maxCombinedChars = MAX_SOURCE_CHARS) {
 }
 
 export async function POST(request) {
+  const account = await getSignedInUser();
+  if (account.error) return Response.json({ error: account.error }, { status: account.status });
   try {
     const requestBytes = Number(request.headers.get("content-length"));
     if (Number.isFinite(requestBytes) && requestBytes > 4.4 * 1024 * 1024) {

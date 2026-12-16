@@ -1,3 +1,5 @@
+import { getSignedInUser } from "../../../lib/auth/server";
+
 export const maxDuration = 120;
 
 function rebuildAbstract(index) {
@@ -10,6 +12,8 @@ function rebuildAbstract(index) {
 }
 
 export async function GET(request) {
+  const account = await getSignedInUser();
+  if (account.error) return Response.json({ error: account.error }, { status: account.status });
   const query = new URL(request.url).searchParams.get("q")?.trim();
   if (!query || query.length < 3 || query.length > 200) {
     return Response.json({ error: "Enter a search of 3 to 200 characters." }, { status: 400 });
