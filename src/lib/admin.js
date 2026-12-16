@@ -1,5 +1,13 @@
 import { unstable_rethrow } from "next/navigation";
 import { getAuth } from "./auth/server";
+import { getDatabase } from "./database";
+
+export function hasAdminConfiguration() {
+  return Boolean(
+    (process.env.ADMIN_EMAILS || "").trim() ||
+      (process.env.DATABASE_URL || "").trim()
+  );
+}
 
 export function isAdminEmail(email) {
   if (typeof email !== "string" || !email.trim()) return false;
@@ -11,8 +19,38 @@ export function isAdminEmail(email) {
   return adminEmails.includes(normalizedEmail);
 }
 
+export async function isAdminEmailAuthorized(email) {
+  if (isAdminEmail(email)) return true;
+  if (typeof email !== "string" || !email.trim() || !process.env.DATABASE_URL) return false;
+
+  const normalizedEmail = email.trim().toLowerCase();
+  const sql = getDatabase();
+  const admins = await sql`
+    SELECT 1
+    FROM projectpilot_admins
+    WHERE email = ${normalizedEmail}
+    LIMIT 1
+  `;
+  return admins.length > 0;
+}
+
+export async function isAdminUser(user) {
+  if (!user?.id) return false;
+  if (isAdminEmail(user.email)) return true;
+  if (!process.env.DATABASE_URL) return false;
+
+  const sql = getDatabase();
+  const admins = await sql`
+    SELECT 1
+    FROM projectpilot_admins
+    WHERE user_id = ${user.id}
+    LIMIT 1
+  `;
+  return admins.length > 0;
+}
+
 export async function getAdminAccess() {
-  if (!(process.env.ADMIN_EMAILS || "").trim()) {
+  if (!hasAdminConfiguration()) {
     return { error: "The admin dashboard is not configured.", status: 503 };
   }
 
@@ -25,7 +63,7 @@ export async function getAdminAccess() {
 
     const user = data?.user;
     if (!user?.id) return { error: "Sign in to access the admin dashboard.", status: 401 };
-    if (!isAdminEmail(user.email)) {
+    if (!(await isAdminUser(user))) {
       return { error: "This account is not authorized to access the admin dashboard.", status: 403 };
     }
 
