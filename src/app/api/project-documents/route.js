@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import mammoth from "mammoth";
@@ -16,12 +17,11 @@ const MAX_GUIDELINE_CHARS = 60000;
 const MAX_SOURCE_CHARS = 300000;
 const MAX_PREVIOUS_CHAPTER_CHARS = 180000;
 
-async function extractText(file) {
+async function extractText(file, buffer) {
   if (!file || file.size === 0) throw new Error("One of the selected documents is empty.");
   if (file.size > MAX_FILE_BYTES) throw new Error(`${file.name} exceeds the 4 MB file size limit.`);
 
   const extension = file.name.split(".").pop()?.toLowerCase();
-  const buffer = Buffer.from(await file.arrayBuffer());
   let text;
 
   if (extension === "pdf") {
@@ -85,17 +85,42 @@ function shortenSourcesCombined(sources, maxCombinedChars = MAX_SOURCE_CHARS) {
   return items.map(({ name, content }) => ({ name, content }));
 }
 
+async function extractSingleDocument(file, role) {
+  if (!file || file.size === 0) throw new Error("Choose a document that is not empty.");
+  if (file.size > MAX_FILE_BYTES) {
+    const error = new Error(`${file.name} exceeds the 4 MB per-file limit.`);
+    error.status = 413;
+    throw error;
+  }
+  if (!["guideline", "source", "chapter"].includes(role)) {
+    throw new Error("Choose a valid document type.");
+  }
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const content = await extractText(file, buffer);
+  const maxChars = role === "guideline" ? MAX_GUIDELINE_CHARS : role === "chapter" ? MAX_PREVIOUS_CHAPTER_CHARS : MAX_SOURCE_CHARS;
+  const shortened = role === "guideline"
+    ? shortenGuideline(content, maxChars)
+    : shortenSourcesCombined([{ name: file.name, content }], maxChars)[0].content;
+  return { name: file.name, content: shortened };
+}
+
 export async function POST(request) {
   const account = await getSignedInUser();
   if (account.error) return Response.json({ error: account.error }, { status: account.status });
   try {
     const requestBytes = Number(request.headers.get("content-length"));
     if (Number.isFinite(requestBytes) && requestBytes > 4.4 * 1024 * 1024) {
-      return Response.json({ error: "The total upload request exceeds the 4 MB limit." }, { status: 413 });
+      return Response.json({ error: "This file exceeds the 4 MB per-file upload limit." }, { status: 413 });
     }
 
     const formData = await request.formData();
     const mode = formData.get("mode");
+    if (mode === "extract") {
+      const documentValue = formData.get("document");
+      const file = documentValue instanceof File ? documentValue : null;
+      const extractedDocument = await extractSingleDocument(file, String(formData.get("role") || ""));
+      return Response.json(extractedDocument, { headers: { "Cache-Control": "no-store" } });
+    }
     if (mode !== null && mode !== "new" && mode !== "continue") {
       return Response.json({ error: "Choose whether to create a new project or continue an existing one." }, { status: 400 });
     }
@@ -103,6 +128,9 @@ export async function POST(request) {
     const guidelineValue = formData.get("guideline");
     const guidelineFile = guidelineValue instanceof File ? guidelineValue : null;
     const sourceFiles = formData.getAll("sources").filter((file) => file instanceof File);
+    if (formData.get("guidelineAlsoSource") === "true" && guidelineFile) {
+      sourceFiles.unshift(guidelineFile);
+    }
     const chapterFiles = formData.getAll("chapters").filter((file) => file instanceof File);
 
     if ((!continuationMode && !guidelineFile) || sourceFiles.length === 0) {
@@ -122,17 +150,37 @@ export async function POST(request) {
     if (!continuationMode && chapterFiles.length > 0) {
       return Response.json({ error: "Chapter uploads are only accepted when continuing an existing project." }, { status: 400 });
     }
-    const uploadedFiles = [guidelineFile, ...chapterFiles, ...sourceFiles].filter(Boolean);
-    const totalBytes = uploadedFiles.reduce((total, file) => total + file.size, 0);
-    if (totalBytes > MAX_TOTAL_FILE_BYTES) {
-      return Response.json({ error: "The combined document size must not exceed 4 MB." }, { status: 413 });
+    const extractedByHash = new Map();
+    let totalUniqueBytes = 0;
+    async function extractUploadedFile(file) {
+      if (!file || file.size === 0) throw new Error("One of the selected documents is empty.");
+      if (file.size > MAX_FILE_BYTES) throw new Error(`${file.name} exceeds the 4 MB file size limit.`);
+      const buffer = Buffer.from(await file.arrayBuffer());
+      const extension = file.name.split(".").pop()?.toLowerCase();
+      const hash = createHash("sha256").update(buffer).digest("hex");
+      const cacheKey = `${extension}:${hash}`;
+      if (extractedByHash.has(cacheKey)) return extractedByHash.get(cacheKey);
+      totalUniqueBytes += buffer.byteLength;
+      if (totalUniqueBytes > MAX_TOTAL_FILE_BYTES) {
+        const error = new Error("The combined document size must not exceed 4 MB.");
+        error.status = 413;
+        throw error;
+      }
+      const text = await extractText(file, buffer);
+      extractedByHash.set(cacheKey, text);
+      return text;
     }
 
-    const [rawGuideline, rawSources, rawChapters] = await Promise.all([
-      guidelineFile ? extractText(guidelineFile) : Promise.resolve(""),
-      Promise.all(sourceFiles.map(async (file) => ({ name: file.name, content: await extractText(file) }))),
-      Promise.all(chapterFiles.map(async (file) => ({ name: file.name, content: await extractText(file) })))
-    ]);
+    let rawGuideline = "";
+    if (guidelineFile) rawGuideline = await extractUploadedFile(guidelineFile);
+    const rawSources = [];
+    for (const file of sourceFiles) {
+      rawSources.push({ name: file.name, content: await extractUploadedFile(file) });
+    }
+    const rawChapters = [];
+    for (const file of chapterFiles) {
+      rawChapters.push({ name: file.name, content: await extractUploadedFile(file) });
+    }
 
     const guideline = rawGuideline
       ? shortenGuideline(rawGuideline, MAX_GUIDELINE_CHARS)
@@ -149,9 +197,10 @@ export async function POST(request) {
       previousChapters
     });
   } catch (error) {
+    console.error("Could not process project document upload:", error);
     return Response.json(
       { error: error.message || "Could not extract text from the uploaded project documents." },
-      { status: 400 }
+      { status: error.status || 400 }
     );
   }
 }

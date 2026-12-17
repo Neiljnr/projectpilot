@@ -40,4 +40,4 @@ Open [http://localhost:3000](http://localhost:3000).
 1. Push the repository to GitHub and import it at https://vercel.com/new (Framework: Next.js).
 2. Add these Environment Variables (Production, Preview): `GEMINI_API_KEY`, `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET` (32+ characters), and `ADMIN_EMAILS` for admin dashboard access. Optional: `GEMINI_MODEL`, `GEMINI_IMAGE_MODEL`.
 3. Deploy, then add the Vercel domain to Neon Auth's trusted domains.
-4. Apply migrations `0001` through `0004` to the production database. Vercel limits request bodies to about 4.5 MB, so document uploads are capped at 4 MB in total.
+4. Apply migrations `0001` through `0004` to the production database. Vercel limits each request body to about 4.5 MB, so ProjectPilot sends document files one at a time and caps each file at 4 MB.

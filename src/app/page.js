@@ -1702,24 +1702,59 @@ export default function Home() {
 
     setIsAiLoading(true);
     try {
-      const formData = new FormData();
-      formData.append("mode", continuingProject ? "continue" : "new");
-      if (guidelineFile) formData.append("guideline", guidelineFile);
-      if (continuingProject) {
-        chapterFiles.forEach((file) => formData.append("chapters", file));
+      const fileIdentity = (file) => `${file.name}:${file.size}:${file.lastModified}`;
+      const guidelineIdentity = guidelineFile ? fileIdentity(guidelineFile) : null;
+      const appendedSources = new Set();
+      const extractDocument = async (file, role) => {
+        const documentForm = new FormData();
+        documentForm.append("mode", "extract");
+        documentForm.append("role", role);
+        documentForm.append("document", file);
+        const response = await fetch("/api/project-documents", { method: "POST", body: documentForm });
+        const responseText = await response.text();
+        let result;
+        try {
+          result = JSON.parse(responseText);
+        } catch {
+          const detail = responseText.trim().slice(0, 200);
+          const status = `Could not process ${file.name} (HTTP ${response.status}).`;
+          throw new Error(detail ? `${status} ${detail}` : `${status} The server returned an empty or invalid response.`);
+        }
+        if (!response.ok) throw new Error(result.error || `Could not read ${file.name}.`);
+        return result;
+      };
+
+      const guidelineResult = guidelineFile
+        ? await extractDocument(guidelineFile, "guideline")
+        : null;
+      const sourceResults = [];
+      let totalSourceChars = 0;
+      for (const file of sourceFiles) {
+        const identity = fileIdentity(file);
+        if (appendedSources.has(identity)) continue;
+        appendedSources.add(identity);
+        const extractedSource = identity === guidelineIdentity && guidelineResult
+          ? { name: file.name, content: guidelineResult.content }
+          : await extractDocument(file, "source");
+        const content = extractedSource.content.slice(0, Math.max(0, 300000 - totalSourceChars));
+        totalSourceChars += content.length;
+        sourceResults.push({ ...extractedSource, content });
       }
-      sourceFiles.forEach((file) => formData.append("sources", file));
-      const response = await fetch("/api/project-documents", { method: "POST", body: formData });
-      const responseText = await response.text();
-      let extracted;
-      try {
-        extracted = JSON.parse(responseText);
-      } catch {
-        const detail = responseText.trim().slice(0, 200);
-        const status = `Project setup failed (HTTP ${response.status}).`;
-        throw new Error(detail ? `${status} ${detail}` : `${status} The server returned an empty or invalid response.`);
+      const chapterResults = [];
+      let totalChapterChars = 0;
+      for (const file of continuingProject ? chapterFiles : []) {
+        const chapter = await extractDocument(file, "chapter");
+        const content = chapter.content.slice(0, Math.max(0, 180000 - totalChapterChars));
+        totalChapterChars += content.length;
+        chapterResults.push({ ...chapter, content });
       }
-      if (!response.ok) throw new Error(extracted.error || "Could not read the uploaded documents.");
+      const extracted = {
+        guideline: guidelineResult?.content || "",
+        guidelineName: guidelineResult?.name || "Structure inferred from Chapters 1-3",
+        guidelineProvided: Boolean(guidelineResult),
+        sources: sourceResults,
+        previousChapters: chapterResults.map((chapter, index) => ({ number: index + 1, ...chapter }))
+      };
 
       const projectContext = {
         guideline: extracted.guideline,
@@ -3971,7 +4006,7 @@ export default function Home() {
                 {projectSetupMode === "continue" && (
                   <div className="form-group document-upload-group">
                     <label className="form-label">Upload your existing chapters (required)</label>
-                    <p className="upload-help">Choose one file for each chapter. ProjectPilot will import these into Chapters 1-3 and use them to keep the remaining chapters consistent. Use text-readable/searchable PDFs, DOCX, TXT, or Markdown files; scanned image-only PDFs are not supported. Up to 4 MB in total across all uploads.</p>
+                    <p className="upload-help">Choose one file for each chapter. ProjectPilot will import these into Chapters 1-3 and use them to keep the remaining chapters consistent. Use text-readable/searchable PDFs, DOCX, TXT, or Markdown files; scanned image-only PDFs are not supported. Maximum 4 MB per file.</p>
                     {[1, 2, 3].map((chapterNumber, index) => (
                       <div className="form-group" key={chapterNumber}>
                         <label className="form-label" htmlFor={`existing-chapter-${chapterNumber}`}>Chapter {chapterNumber}</label>
@@ -3997,7 +4032,7 @@ export default function Home() {
                     {projectSetupMode === "continue"
                       ? "If available, upload the guideline so the remaining chapters match your department's requirements. Without one, the outline follows your imported chapters and the selected chapter structure."
                       : "Upload the document that specifies your required chapter structure and formatting. This is separate from your 3 project documents."}
-                    {" "}Use a text-readable/searchable PDF, DOCX, TXT, or Markdown file; scanned image-only PDFs are not supported. Up to 4 MB in total.
+                    {" "}Use a text-readable/searchable PDF, DOCX, TXT, or Markdown file; scanned image-only PDFs are not supported. Maximum 4 MB per file.
                   </p>
                   <input
                     id="department-guideline"
@@ -4020,7 +4055,7 @@ export default function Home() {
                     {projectSetupMode === "continue"
                       ? "Upload the proposal, research materials, reports, dataset, or other documents used to write the first chapters. ProjectPilot will use these with Chapters 1-3 when drafting the remaining chapters."
                       : "Choose useful sources, such as your proposal, approved topic, research materials, report, or dataset."}
-                    {" "}Choose up to 3. Only material from these files may be cited. Use text-readable/searchable PDFs, DOCX, TXT, or Markdown; scanned image-only PDFs are not supported. Up to 4 MB in total across all uploads.
+                    {" "}Choose up to 3. Only material from these files may be cited. Use text-readable/searchable PDFs, DOCX, TXT, or Markdown; scanned image-only PDFs are not supported. Maximum 4 MB per file.
                   </p>
                   <input
                     id="project-sources"
