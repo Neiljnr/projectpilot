@@ -53,6 +53,9 @@
 html {
   scroll-behavior: smooth;
   color-scheme: dark;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 body {
@@ -61,7 +64,9 @@ body {
   color: var(--text-primary);
   min-height: 100vh;
   line-height: 1.6;
-  overflow-x: hidden;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   background-image: 
     radial-gradient(circle at 15% 15%, rgba(99, 102, 241, 0.12) 0%, transparent 45%),
@@ -1106,6 +1111,35 @@ body {
 }
 
 @media (max-width: 768px) {
+  .container { padding-left: 16px; padding-right: 16px; }
+  .nav-inner {
+    height: auto;
+    min-height: 64px;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .logo-brand { font-size: 1.1rem; gap: 8px; }
+  .logo-icon { width: 36px; height: 36px; }
+  .nav-inner > nav { display: none; }
+  .nav-actions {
+    width: 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .nav-actions > * {
+    flex: 1 1 calc(50% - 8px);
+    min-width: 0;
+    justify-content: center;
+    text-align: center;
+  }
+  .nav-actions > .btn-secondary { flex-basis: 100%; }
+  .nav-actions > .btn-secondary > span:last-child { display: none; }
+  .nav-actions .nav-link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  main, section, article { min-width: 0; }
+  img, video, svg { max-width: 100%; }
   .hero-title { font-size: 2.2rem; }
   .nav-links { display: none; }
   .steps-grid { grid-template-columns: 1fr; }
