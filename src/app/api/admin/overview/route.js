@@ -11,12 +11,10 @@ export async function GET() {
 
   try {
     const sql = getDatabase();
-    const [userRows, projectRows, usageRows, activityRows, trackingRows, waitlistRows, pageViewRows] = await Promise.all([
+    const [userRows, projectRows, usageRows, activityRows, trackingRows, pageViewRows] = await Promise.all([
       sql`
-        SELECT u.id::text AS "userId", u.name, u.email, u."createdAt" AS "createdAt",
-          COALESCE(w.status, 'pending') AS "accessStatus"
+        SELECT u.id::text AS "userId", u.name, u.email, u."createdAt" AS "createdAt"
         FROM neon_auth."user" u
-        LEFT JOIN projectpilot_waitlist w ON w.user_id = u.id::text
         ORDER BY u."createdAt" DESC
       `,
       sql`
@@ -116,16 +114,6 @@ export async function GET() {
       `,
       sql`SELECT MIN(created_at) AS "trackingStartedAt" FROM projectpilot_activity`,
       sql`
-        SELECT u.id::text AS "userId", u.name, u.email, w.requested_at AS "requestedAt"
-        FROM projectpilot_waitlist w
-        JOIN neon_auth."user" u ON u.id::text = w.user_id
-        WHERE w.status = 'pending'
-          AND NOT EXISTS (
-            SELECT 1 FROM projectpilot_admins a WHERE a.user_id = w.user_id
-          )
-        ORDER BY w.requested_at ASC
-      `,
-      sql`
         SELECT COUNT(*)::int AS "totalViews",
           COUNT(DISTINCT visitor_hash)::int AS "uniqueVisitors",
           COUNT(*) FILTER (WHERE created_at >= now() - interval '30 days')::int AS "views30Days",
@@ -134,14 +122,6 @@ export async function GET() {
         FROM projectpilot_page_views
       `
     ]);
-
-    const configuredAdminEmails = (process.env.ADMIN_EMAILS || "")
-      .split(/[,;\n\r]+/)
-      .map((email) => email.trim().toLowerCase())
-      .filter(Boolean);
-    const pendingWaitlistRows = waitlistRows.filter(
-      (user) => !configuredAdminEmails.includes(String(user.email || "").toLowerCase())
-    );
 
     const projectsByUser = new Map();
     for (const project of projectRows) {
@@ -220,7 +200,6 @@ export async function GET() {
       {
         summary: {
           totalUsers: users.length,
-          pendingWaitlist: pendingWaitlistRows.length,
           totalPageViews: Number(pageViewRows[0]?.totalViews || 0),
           uniqueVisitors: Number(pageViewRows[0]?.uniqueVisitors || 0),
           pageViews30Days: Number(pageViewRows[0]?.views30Days || 0),
@@ -251,7 +230,6 @@ export async function GET() {
           unpricedRequests: total("unpricedRequests")
         },
         users,
-        waitlist: pendingWaitlistRows,
         activities: activityRows,
         trackingStartedAt: trackingRows[0]?.trackingStartedAt || null,
         pageTrackingStartedAt: pageViewRows[0]?.trackingStartedAt || null

@@ -10,20 +10,6 @@ import {
 import { getDatabase } from "../../lib/database";
 import { recordCurrentAccountActivity } from "../../lib/activity";
 
-async function getAccessStatus(userId, admin) {
-  if (admin) return "approved";
-  if (!process.env.DATABASE_URL) return "pending";
-  const sql = getDatabase();
-  const rows = await sql`SELECT status FROM projectpilot_waitlist WHERE user_id = ${userId} LIMIT 1`;
-  return rows[0]?.status || "pending";
-}
-
-async function ensureWaitlistAccount(user) {
-  if (!user?.id || !process.env.DATABASE_URL || await isAdminUser(user)) return;
-  const sql = getDatabase();
-  await sql`INSERT INTO projectpilot_waitlist (user_id) VALUES (${user.id}) ON CONFLICT (user_id) DO NOTHING`;
-}
-
 export async function getAccountSession() {
   try {
     const { data, error } = await getAuth().getSession();
@@ -41,7 +27,7 @@ export async function getAccountSession() {
       }
     }
     return {
-      user: user ? { ...user, isAdmin: admin, accessStatus: await getAccessStatus(user.id, admin) } : null
+      user: user ? { ...user, isAdmin: admin } : null
     };
   } catch (error) {
     console.error("Could not initialize the account session:", error);
@@ -66,17 +52,8 @@ export async function registerAccount(formData) {
     const { error } = await getAuth().signUp.email({ name, email, password });
     if (error) return { error: error.message || "Could not create your account." };
 
-    const { data: sessionData } = await getAuth().getSession();
-    let createdUser = sessionData?.user;
-    if (!createdUser?.id && process.env.DATABASE_URL) {
-      const sql = getDatabase();
-      const users = await sql`SELECT id::text AS id, name, email FROM neon_auth."user" WHERE lower(email) = ${email} LIMIT 1`;
-      createdUser = users[0] || null;
-    }
-    await ensureWaitlistAccount(createdUser);
-
     await recordCurrentAccountActivity("account_created");
-    return { success: true, waitlisted: true };
+    return { success: true };
   } catch (error) {
     console.error("Could not create the account:", error);
     return { error: error.message || "Could not create your account." };
@@ -95,9 +72,6 @@ export async function signInAccount(formData) {
   try {
     const { error } = await getAuth().signIn.email({ email, password });
     if (error) return { error: error.message || "Could not sign in." };
-
-    const { data: sessionData } = await getAuth().getSession();
-    await ensureWaitlistAccount(sessionData?.user);
 
     await recordCurrentAccountActivity("account_signed_in");
     return { success: true };
