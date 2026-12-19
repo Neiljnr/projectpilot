@@ -3316,7 +3316,7 @@ export default function Home() {
                         ? `🎉 Full Chapter Depth (${wordCount.toLocaleString()} words, ~${Math.round(wordCount / 280)} pages)`
                         : wordCount >= 600
                         ? `✓ Chapter Drafted (${wordCount.toLocaleString()} words, ~${Math.round(wordCount / 280)} pgs). Use "Expand & Deepen" to reach full 2,500+ words.`
-                        : `${wordCount.toLocaleString()} words (~${Math.max(1, Math.round(wordCount / 280))} pages) • Aim for 2,500–4,000 words per chapter.`}
+                        : `${wordCount.toLocaleString()} words (~${Math.max(1, Math.round(wordCount / 280))} pages) • Aim for 1,800–2,400 focused words per chapter.`}
                     </span>
                     <span style={{ fontSize: "0.8rem", color: "var(--violet-300)", fontWeight: "600" }}>
                       Manuscript: ~{estimatedTotalPages} / 70+ pgs target
@@ -3394,7 +3394,7 @@ export default function Home() {
                 </h3>
               </div>
               <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", lineHeight: "1.4" }}>
-                Authors complete, publication-grade academic chapters (2,500–4,000+ words). Fully written without outlines or placeholders to reach the 70+ page dissertation target.
+                Authors complete, focused academic chapter drafts (about 1,800–2,400 words), written without outlines or placeholders.
               </p>
 
               <div style={{ padding: "10px 12px", background: "rgba(139, 92, 246, 0.12)", border: "1px solid rgba(139, 92, 246, 0.25)", borderRadius: "8px", marginTop: "10px", marginBottom: "12px" }}>
@@ -3519,7 +3519,7 @@ export default function Home() {
                 disabled={isAiLoading || pendingSupervisorDraft?.chapter === currentChapter}
                 style={{ background: "linear-gradient(135deg, #7c3aed, #4f46e5)", padding: "12px", fontSize: "0.92rem", fontWeight: "700" }}
               >
-                <span>✍️</span> {isAiLoading ? "Writing full chapter..." : `Write Full Chapter ${currentChapter} (2,500–4,000+ words)`}
+                <span>✍️</span> {isAiLoading ? "Writing full chapter..." : `Write Full Chapter ${currentChapter} (about 1,800–2,400 words)`}
               </button>
 
               <button
@@ -3835,7 +3835,7 @@ export default function Home() {
                     <div className="pipeline-timer">⏱️ {elapsedSeconds}s elapsed</div>
                   </div>
                   
-                  <p className="pipeline-wait-note">Full chapter writing can take a few minutes. Keep this page open; its flowchart is added after the draft is ready.</p>
+                  <p className="pipeline-wait-note">The complete draft appears when Gemini finishes. It is sized for a faster first draft; the flowchart is added afterward.</p>
                   <div className="pipeline-bar-wrap">
                     <div 
                       className="pipeline-bar-fill" 
@@ -3846,21 +3846,9 @@ export default function Home() {
                   </div>
 
                   <div className="pipeline-steps">
-                    <div className={`pipeline-step ${elapsedSeconds >= 0 ? "active" : ""}`}>
-                      <span className="step-icon">{elapsedSeconds > 3 ? "✓" : "●"}</span>
-                      <span>Reading guideline & research sources</span>
-                    </div>
-                    <div className={`pipeline-step ${elapsedSeconds >= 4 ? "active" : ""}`}>
-                      <span className="step-icon">{elapsedSeconds > 12 ? "✓" : (elapsedSeconds >= 4 ? "●" : "○")}</span>
-                      <span>Synthesizing academic literature & citations</span>
-                    </div>
-                    <div className={`pipeline-step ${elapsedSeconds >= 13 ? "active" : ""}`}>
-                      <span className="step-icon">{elapsedSeconds > 24 ? "✓" : (elapsedSeconds >= 13 ? "●" : "○")}</span>
-                      <span>Drafting chapter prose & section headings</span>
-                    </div>
-                    <div className={`pipeline-step ${elapsedSeconds >= 25 ? "active" : ""}`}>
-                      <span className="step-icon">{elapsedSeconds >= 25 ? "●" : "○"}</span>
-                      <span>Finishing the chapter response; flowchart is added afterward</span>
+                    <div className="pipeline-step active">
+                      <span className="step-icon">●</span>
+                      <span>Generating the complete chapter. Its text appears here when the response is ready.</span>
                     </div>
                   </div>
                   
