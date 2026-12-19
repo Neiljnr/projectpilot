@@ -3902,8 +3902,8 @@ export default function Home() {
           PROJECT CREATION WIZARD MODAL
          ======================================================== */}
       {isNewProjectModalOpen && (
-        <div className="modal-overlay" onClick={() => setIsNewProjectModalOpen(false)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay project-setup-overlay" onClick={() => setIsNewProjectModalOpen(false)}>
+          <div className="modal-card project-setup-modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div>
                 <h3 style={{ fontSize: "1.25rem", fontWeight: "700", color: "#ffffff" }}>

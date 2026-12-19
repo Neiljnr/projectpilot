@@ -1,4 +1,5 @@
 import { createNeonAuth } from "@neondatabase/auth/next/server";
+import { connection } from "next/server";
 
 let authInstance;
 
@@ -21,6 +22,7 @@ export function getAuth() {
 }
 
 export async function getSignedInUser() {
+  await connection();
   try {
     const { data, error } = await getAuth().getSession();
     if (error) {

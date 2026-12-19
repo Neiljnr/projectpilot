@@ -249,8 +249,19 @@ export async function GET() {
     );
   } catch (error) {
     console.error("Could not load the admin activity dashboard:", error);
+    const databaseCode = error?.code || error?.cause?.code;
+    const databaseMessage = String(error?.message || "").toLowerCase();
+    let message = "Could not load registered users. Check that DATABASE_URL is set correctly and the Neon database is reachable.";
+
+    if (databaseCode === "42P01" || databaseMessage.includes('relation "user" does not exist')) {
+      message = "The connected database does not contain Neon Auth's user table. Make sure DATABASE_URL points to the same Neon project and branch as NEON_AUTH_BASE_URL, with Managed Auth enabled.";
+    } else if (databaseCode === "42703") {
+      message = "The Neon Auth user table has an unexpected schema. Check that Managed Auth is enabled on the database branch used by DATABASE_URL.";
+    } else if (databaseCode === "28P01" || databaseCode === "28000") {
+      message = "The database rejected its credentials. Update DATABASE_URL in the production environment and redeploy.";
+    }
     return Response.json(
-      { error: "Could not load dashboard data. Check the database connection and verify migrations 0001–0004 are applied." },
+      { error: message },
       { status: 503, headers: { "Cache-Control": "no-store" } }
     );
   }

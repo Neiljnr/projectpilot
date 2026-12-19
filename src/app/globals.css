@@ -1037,6 +1037,42 @@ body {
   gap: 14px;
 }
 
+/* Keep the project setup action visible while the longer form scrolls. */
+.project-setup-overlay {
+  padding: 8px;
+  padding-top: max(8px, env(safe-area-inset-top));
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
+
+.project-setup-modal {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - max(16px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+  min-height: 0;
+}
+
+.project-setup-modal form {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.project-setup-modal .modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.project-setup-modal .modal-footer {
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  padding-bottom: calc(18px + env(safe-area-inset-bottom));
+}
+
 .form-group {
   margin-bottom: 20px;
 }
