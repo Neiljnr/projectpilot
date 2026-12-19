@@ -81,6 +81,25 @@ export async function signInAccount(formData) {
   }
 }
 
+export async function updateAccountProfile(formData) {
+  const name = String(formData.get("name") || "").trim();
+  if (!name || name.length > 100) return { error: "Enter a name of 1 to 100 characters." };
+
+  try {
+    const auth = getAuth();
+    const { data: session, error: sessionError } = await auth.getSession();
+    if (sessionError) return { error: "Could not verify your account session. Please try again." };
+    if (!session?.user?.id) return { error: "Sign in to edit your profile." };
+
+    const { error } = await auth.updateUser({ name });
+    if (error) return { error: error.message || "Could not update your profile." };
+    return { success: true, name };
+  } catch (error) {
+    console.error("Could not update the account profile:", error);
+    return { error: error.message || "Could not update your profile." };
+  }
+}
+
 export async function signInAdminAccount(formData) {
   const email = String(formData.get("email") || "").trim().toLowerCase();
   if (!hasAdminConfiguration()) {

@@ -7,7 +7,7 @@ import { formatReference } from "../lib/references";
 import { CHAPTER_STRUCTURES, buildChapters, exportWarnings, getSampleDedication, getSampleAcknowledgements, getSampleAbstract } from "../lib/nigerian-format";
 import { sanitizeOrConvertMermaid, getDefaultChapterFlowchart, extractDiagramFromContent } from "../lib/diagram-utils";
 import { sanitizeAcademicDraft } from "../lib/clean-draft";
-import { getAccountSession, registerAccount, signInAccount, signOutAccount } from "./actions/auth";
+import { getAccountSession, registerAccount, signInAccount, signOutAccount, updateAccountProfile } from "./actions/auth";
 
 const EMPTY_PROJECT = {
   id: "",
@@ -108,6 +108,12 @@ export default function Home() {
   const [loadingProjectId, setLoadingProjectId] = useState("");
   const [accountUser, setAccountUser] = useState(null);
   const [accountReady, setAccountReady] = useState(false);
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [profileName, setProfileName] = useState("");
+  const [profileError, setProfileError] = useState("");
+  const [profileBusy, setProfileBusy] = useState(false);
+  const accountMenuRef = useRef(null);
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const [accountMode, setAccountMode] = useState("sign-in");
   const [accountBusy, setAccountBusy] = useState(false);
@@ -147,6 +153,22 @@ export default function Home() {
   const [isSuggestingSources, setIsSuggestingSources] = useState(false);
   const [relatedSourceError, setRelatedSourceError] = useState("");
   const diagramPreviewRef = useRef(null);
+
+  useEffect(() => {
+    if (!isAccountMenuOpen) return;
+    const handlePointerDown = (event) => {
+      if (!accountMenuRef.current?.contains(event.target)) setIsAccountMenuOpen(false);
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setIsAccountMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isAccountMenuOpen]);
 
   // Word-friendly Editor & Preview State
   const [editorViewMode, setEditorViewMode] = useState("editor"); // 'editor' | 'preview'
@@ -387,6 +409,7 @@ export default function Home() {
   };
 
   const handleAccountSignOut = async () => {
+    setIsAccountMenuOpen(false);
     setAccountBusy(true);
     setAccountError("");
     try {
@@ -428,6 +451,25 @@ export default function Home() {
       setIsAccountModalOpen(true);
     } finally {
       setAccountBusy(false);
+    }
+  };
+
+  const handleProfileSubmit = async (event) => {
+    event.preventDefault();
+    setProfileError("");
+    setProfileBusy(true);
+    try {
+      const result = await updateAccountProfile(new FormData(event.currentTarget));
+      if (result.error) {
+        setProfileError(result.error);
+        return;
+      }
+      setAccountUser((user) => user ? { ...user, name: result.name } : user);
+      setIsProfileModalOpen(false);
+    } catch (error) {
+      setProfileError(error.message || "Could not update your profile.");
+    } finally {
+      setProfileBusy(false);
     }
   };
 
@@ -1896,11 +1938,6 @@ export default function Home() {
                   Student Dashboard
                 </button>
               </li>
-              {accountUser?.isAdmin && (
-                <li>
-                  <a className="nav-link" href="/admin">Admin Dashboard</a>
-                </li>
-              )}
               <li>
                 <button
                   className={`nav-link ${activeView === "studio" ? "active" : ""}`}
@@ -1924,7 +1961,7 @@ export default function Home() {
 
           <div className="nav-actions">
             <button
-              className="btn btn-secondary btn-sm"
+              className="btn btn-secondary btn-sm nav-key-status"
               onClick={() => setIsKeyModalOpen(true)}
               title="API Keys Pool & Auto-Failover"
               style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
@@ -1944,39 +1981,83 @@ export default function Home() {
                 Auto-Failover
               </span>
             </button>
-            {accountUser ? (
-              <>
-                <span className="nav-link" aria-label="Signed-in account">
-                  {accountUser.name || accountUser.email}
-                </span>
-                <button className="btn btn-ghost btn-sm" onClick={handleAccountSignOut} disabled={accountBusy}>
-                  Sign out
-                </button>
-              </>
-            ) : (
-              <button
-                className="btn btn-ghost btn-sm"
-                onClick={() => {
-                  setAccountMode("sign-in");
-                  setAccountError("");
-                  setAccountNotice("");
-                  setIsAccountModalOpen(true);
-                }}
-              >
-                Sign in
-              </button>
-            )}
-            {!accountUser?.isAdmin && (
-              <a className="btn btn-ghost btn-sm" href="/admin/login">
-                Admin login
-              </a>
-            )}
             <button
-              className="btn btn-primary btn-sm"
+              className="btn btn-primary btn-sm nav-new-project"
               onClick={() => setIsNewProjectModalOpen(true)}
             >
               <span>+ New Project</span>
             </button>
+            <div className="nav-account-menu" ref={accountMenuRef}>
+              <button
+                className="account-menu-trigger"
+                type="button"
+                aria-label={accountUser ? `Account menu for ${accountUser.name || accountUser.email}` : "Open account menu"}
+                aria-haspopup="menu"
+                aria-expanded={isAccountMenuOpen}
+                onClick={() => setIsAccountMenuOpen((open) => !open)}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4.5 21a7.5 7.5 0 0 1 15 0" />
+                </svg>
+              </button>
+              {isAccountMenuOpen && (
+                <div className="account-menu-dropdown" role="menu">
+                  {accountUser ? (
+                    <>
+                      <div className="account-menu-identity">
+                        <strong>{accountUser.name || "Your account"}</strong>
+                        <span>{accountUser.email}</span>
+                      </div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setProfileName(accountUser.name || "");
+                          setProfileError("");
+                          setIsAccountMenuOpen(false);
+                          setIsProfileModalOpen(true);
+                        }}
+                      >
+                        Edit profile
+                      </button>
+                      <button type="button" role="menuitem" onClick={handleAccountSignOut} disabled={accountBusy}>
+                        {accountBusy ? "Signing out…" : "Sign out"}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setAccountMode("sign-in");
+                          setAccountError("");
+                          setAccountNotice("");
+                          setIsAccountMenuOpen(false);
+                          setIsAccountModalOpen(true);
+                        }}
+                      >
+                        Sign in
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setAccountMode("sign-up");
+                          setAccountError("");
+                          setAccountNotice("");
+                          setIsAccountMenuOpen(false);
+                          setIsAccountModalOpen(true);
+                        }}
+                      >
+                        Create account
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </header>
@@ -5030,6 +5111,55 @@ export default function Home() {
             <div style={{ textAlign: "center", fontSize: "0.78rem", color: "var(--text-muted)" }}>
               All exports are formatted to Nigerian university specifications (A4, 1-inch margins, Times New Roman 12pt, 1.5 spacing, APA 7th).
             </div>
+          </div>
+        </div>
+      )}
+
+      {isProfileModalOpen && accountUser && (
+        <div className="modal-overlay" onClick={() => !profileBusy && setIsProfileModalOpen(false)}>
+          <div
+            className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="profile-dialog-title"
+            style={{ maxWidth: "480px" }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="modal-header">
+              <div>
+                <h2 id="profile-dialog-title" style={{ color: "#ffffff", fontSize: "1.25rem" }}>Edit profile</h2>
+                <p style={{ color: "var(--text-secondary)", fontSize: "0.85rem", marginTop: "4px" }}>Update the name shown on your account.</p>
+              </div>
+              <button type="button" className="btn btn-ghost btn-sm" aria-label="Close profile dialog" onClick={() => setIsProfileModalOpen(false)}>
+                ×
+              </button>
+            </div>
+            <form onSubmit={handleProfileSubmit}>
+              <div className="modal-body">
+                <div className="form-group">
+                  <label className="form-label" htmlFor="profile-name">Name</label>
+                  <input
+                    className="form-input"
+                    id="profile-name"
+                    name="name"
+                    autoComplete="name"
+                    maxLength={100}
+                    value={profileName}
+                    onChange={(event) => setProfileName(event.target.value)}
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="profile-email">Email address</label>
+                  <input className="form-input" id="profile-email" value={accountUser.email || ""} readOnly />
+                </div>
+                {profileError && <p role="alert" style={{ color: "#fca5a5", fontSize: "0.88rem" }}>{profileError}</p>}
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setIsProfileModalOpen(false)} disabled={profileBusy}>Cancel</button>
+                <button type="submit" className="btn btn-primary btn-sm" disabled={profileBusy}>{profileBusy ? "Saving…" : "Save profile"}</button>
+              </div>
+            </form>
           </div>
         </div>
       )}

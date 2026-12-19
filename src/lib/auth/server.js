@@ -1,5 +1,6 @@
 import { createNeonAuth } from "@neondatabase/auth/next/server";
 import { connection } from "next/server";
+import { unstable_rethrow } from "next/navigation";
 
 let authInstance;
 
@@ -22,8 +23,8 @@ export function getAuth() {
 }
 
 export async function getSignedInUser() {
-  await connection();
   try {
+    await connection();
     const { data, error } = await getAuth().getSession();
     if (error) {
       console.error("Could not verify account session:", error);
@@ -34,6 +35,7 @@ export async function getSignedInUser() {
     }
     return { userId: data.user.id };
   } catch (error) {
+    unstable_rethrow(error);
     console.error("Could not initialize account session verification:", error);
     return { error: "Could not verify your account session.", status: 503 };
   }

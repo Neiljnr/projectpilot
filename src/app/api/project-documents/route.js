@@ -2,12 +2,7 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import mammoth from "mammoth";
-import { PDFParse } from "pdf-parse";
 import { getSignedInUser } from "../../../lib/auth/server";
-
-PDFParse.setWorker(
-  pathToFileURL(join(process.cwd(), "node_modules", "pdfjs-dist", "legacy", "build", "pdf.worker.mjs")).href
-);
 
 export const maxDuration = 60;
 
@@ -25,6 +20,10 @@ async function extractText(file, buffer) {
   let text;
 
   if (extension === "pdf") {
+    const { PDFParse } = await import("pdf-parse");
+    PDFParse.setWorker(
+      pathToFileURL(join(process.cwd(), "node_modules", "pdfjs-dist", "legacy", "build", "pdf.worker.mjs")).href
+    );
     const parser = new PDFParse({ data: buffer });
     try {
       const result = await parser.getText();
@@ -105,9 +104,10 @@ async function extractSingleDocument(file, role) {
 }
 
 export async function POST(request) {
-  const account = await getSignedInUser();
-  if (account.error) return Response.json({ error: account.error }, { status: account.status });
   try {
+    const account = await getSignedInUser();
+    if (account.error) return Response.json({ error: account.error }, { status: account.status });
+
     const requestBytes = Number(request.headers.get("content-length"));
     if (Number.isFinite(requestBytes) && requestBytes > 4.4 * 1024 * 1024) {
       return Response.json({ error: "This file exceeds the 4 MB per-file upload limit." }, { status: 413 });
