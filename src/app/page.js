@@ -7,6 +7,7 @@ import { formatReference } from "../lib/references";
 import { CHAPTER_STRUCTURES, buildChapters, exportWarnings, getSampleDedication, getSampleAcknowledgements, getSampleAbstract } from "../lib/nigerian-format";
 import { sanitizeOrConvertMermaid, getDefaultChapterFlowchart, extractDiagramFromContent } from "../lib/diagram-utils";
 import { sanitizeAcademicDraft } from "../lib/clean-draft";
+import { calculateSamplingPlan, DEFAULT_SAMPLING_PLAN } from "../lib/methodology";
 import { getAccountSession, registerAccount, signInAccount, signOutAccount, updateAccountProfile } from "./actions/auth";
 
 const EMPTY_PROJECT = {
@@ -23,6 +24,7 @@ const EMPTY_PROJECT = {
   supervisor: "",
   targetDate: "",
   projectType: "empirical",
+  methodologySampling: DEFAULT_SAMPLING_PLAN,
   chapters: buildChapters("standard"),
   frontMatter: {
     dedication: getSampleDedication(),
@@ -98,6 +100,33 @@ function getSectionHeadings(content = "") {
       /^(?:\d+(?:\.\d+)*[.)]?\s+\S.+|chapter\s+\w+\b.*)$/i.test(line)
     );
 }
+
+const CONSISTENCY_REVIEW_ITEMS = [
+  {
+    id: "questions-methods",
+    title: "Research questions and methods",
+    chapters: [1, 3],
+    prompt: "Check that Chapter 3 explains how evidence will answer each research question from Chapter 1."
+  },
+  {
+    id: "objectives-findings",
+    title: "Objectives and findings",
+    chapters: [1, 4],
+    prompt: "Check that Chapter 4 reports a finding for each research objective in Chapter 1."
+  },
+  {
+    id: "findings-conclusions",
+    title: "Findings and conclusions",
+    chapters: [4, 5],
+    prompt: "Check that Chapter 5 conclusions follow from the findings reported in Chapter 4."
+  },
+  {
+    id: "scope-throughout",
+    title: "Scope and key terms",
+    chapters: [1, 2, 3, 4, 5],
+    prompt: "Check that the study population, location, variables, and key terms stay consistent throughout."
+  }
+];
 
 export default function Home() {
   const [mounted, setMounted] = useState(false);
@@ -212,6 +241,12 @@ export default function Home() {
 
   // New Project Form State
   const [newTitle, setNewTitle] = useState("");
+  const [newTopicInterest, setNewTopicInterest] = useState("");
+  const [topicIdeas, setTopicIdeas] = useState([]);
+  const [selectedTopicIdea, setSelectedTopicIdea] = useState(null);
+  const [topicConsent, setTopicConsent] = useState(false);
+  const [topicIdeasLoading, setTopicIdeasLoading] = useState(false);
+  const [topicAssistError, setTopicAssistError] = useState("");
   const [newDept, setNewDept] = useState("Computer Science");
   const [newDegree, setNewDegree] = useState("B.Sc. Final Year Project");
   const [newInstitution, setNewInstitution] = useState("University of Lagos");
@@ -836,7 +871,8 @@ export default function Home() {
             title: project.title,
             department: project.department,
             institution: project.institution,
-            citationStyle: project.citationStyle
+            citationStyle: project.citationStyle,
+            topicPlan: project.topicPlan || null
           },
           chapter: { number: chapterNumber, title: chapter.title },
           description: visualDescription,
@@ -1120,6 +1156,8 @@ export default function Home() {
   const estimatedTotalPages = estimatedChapterPages + estimatedPrelimPages;
   const pageTarget = 70;
   const pageProgressPercent = Math.min(100, Math.round((estimatedTotalPages / pageTarget) * 100));
+  const methodologySampling = { ...DEFAULT_SAMPLING_PLAN, ...(project.methodologySampling || {}) };
+  const samplingEstimate = calculateSamplingPlan(methodologySampling);
 
   // Overall project completion %
   const chaptersMeetingMinimum = Object.values(project.chapters).filter(
@@ -1278,6 +1316,7 @@ export default function Home() {
             abstract: reference.abstract
           })),
           findings: project.findings || "",
+          samplingPlan: samplingEstimate,
           guideline: projectContext.guideline,
           sources: projectContext.sources,
           previousChapters: Object.entries(project.chapters || {})
@@ -1363,7 +1402,7 @@ export default function Home() {
           [currentChapter]: {
             ...project.chapters[currentChapter],
             content: finalDraftContent,
-            progress: Math.max(project.chapters[currentChapter]?.progress || 0, Math.min(100, Math.round((generatedWordCount / 2500) * 100)))
+            progress: Math.max(project.chapters[currentChapter]?.progress || 0, Math.min(100, Math.round((generatedWordCount / 1800) * 100)))
           }
         }
       };
@@ -1398,7 +1437,7 @@ export default function Home() {
         [currentChapter]: {
           ...chapter,
           content: pendingSupervisorDraft.content,
-          progress: Math.max(chapter?.progress || 0, Math.min(100, Math.round((pendingSupervisorDraft.wordCount / 2500) * 100))),
+          progress: Math.max(chapter?.progress || 0, Math.min(100, Math.round((pendingSupervisorDraft.wordCount / 1800) * 100))),
           supervisorFeedback: {
             ...(chapter?.supervisorFeedback || { text: "", images: [] }),
             applied: allFeedbackAddressed
@@ -1751,6 +1790,61 @@ export default function Home() {
     setFormError("");
   };
 
+  const resetTopicSuggestions = () => {
+    if (selectedTopicIdea && newTitle === selectedTopicIdea.title) setNewTitle("");
+    setTopicIdeas([]);
+    setSelectedTopicIdea(null);
+    setTopicAssistError("");
+  };
+
+  const generateTopicIdeas = async () => {
+    setTopicAssistError("");
+    if (!accountUser) {
+      setTopicAssistError("Sign in or create an account before requesting AI topic suggestions.");
+      return;
+    }
+    if (!topicConsent) {
+      setTopicAssistError("Confirm that you want your department, institution, and research interest sent to the AI service for topic suggestions.");
+      return;
+    }
+    if (newTopicInterest.trim().length < 8) {
+      setTopicAssistError("Describe your research interest in at least 8 characters.");
+      return;
+    }
+
+    setTopicIdeasLoading(true);
+    setTopicIdeas([]);
+    try {
+      const response = await fetch("/api/generate-topics", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(customApiKey ? { "x-gemini-api-key": customApiKey } : {})
+        },
+        body: JSON.stringify({
+          consent: topicConsent,
+          degree: newDegree,
+          department: newDept,
+          institution: newInstitution,
+          interest: newTopicInterest
+        })
+      });
+      const responseText = await response.text();
+      let result;
+      try {
+        result = JSON.parse(responseText);
+      } catch {
+        throw new Error(`Topic suggestions could not be read (HTTP ${response.status}). Try again.`);
+      }
+      if (!response.ok) throw new Error(result.error || "Could not generate topic suggestions.");
+      setTopicIdeas(result.suggestions || []);
+    } catch (error) {
+      setTopicAssistError(error.message || "Could not generate topic suggestions. Check your connection and try again.");
+    } finally {
+      setTopicIdeasLoading(false);
+    }
+  };
+
   const handleCreateProject = async (e) => {
     e.preventDefault();
     setFormError("");
@@ -1859,7 +1953,7 @@ export default function Home() {
           chapters[previousChapter.number] = {
             ...chapter,
             content: sanitizeAcademicDraft(previousChapter.content),
-            progress: Math.min(100, Math.round((wordCount / 2500) * 100))
+            progress: Math.min(100, Math.round((wordCount / 1800) * 100))
           };
         });
       }
@@ -1868,6 +1962,11 @@ export default function Home() {
         id: "prj_" + Date.now(),
         title: newTitle.trim(),
         shortTitle: newTitle.trim().slice(0, 45),
+        topicPlan: !continuingProject && selectedTopicIdea ? {
+          ...selectedTopicIdea,
+          reviewedByStudent: false,
+          supervisorApproval: "not_confirmed"
+        } : null,
         studentName: newStudentName.trim(),
         matricNumber: newMatricNumber.trim(),
         faculty: newFaculty.trim(),
@@ -1893,6 +1992,9 @@ export default function Home() {
         ? "Chapters 1-3 imported. Review the project outline, then continue with Chapter 4."
         : "");
       setIsNewProjectModalOpen(false);
+      setTopicIdeas([]);
+      setSelectedTopicIdea(null);
+      setTopicConsent(false);
       setActiveView("studio");
       setAllowAiProcessing(false);
       setGuidelineFile(null);
@@ -2084,7 +2186,7 @@ export default function Home() {
             <div className="container hero-content">
               <div className="badge badge-violet">
                 <span className="pulse-dot"></span>
-                <span>AI-Powered Academic Assistant • Built for African & Global Universities</span>
+                <span>Early prototype • Academic project workspace for Nigerian students</span>
               </div>
 
               <h1 className="hero-title">
@@ -2128,13 +2230,13 @@ export default function Home() {
 
               <div className="hero-trust">
                 <div className="trust-item">
-                  <span style={{ color: "var(--emerald-400)" }}>✓</span> Zero Hallucinated Citations
+                  <span style={{ color: "var(--emerald-400)" }}>✓</span> Drafts use supplied project sources
                 </div>
                 <div className="trust-item">
-                  <span style={{ color: "var(--emerald-400)" }}>✓</span> 5-Chapter NUC & Global Formats
+                  <span style={{ color: "var(--emerald-400)" }}>✓</span> Department-guided chapter structure
                 </div>
                 <div className="trust-item">
-                  <span style={{ color: "var(--emerald-400)" }}>✓</span> Taro Yamane & Cochran Sampling Tools
+                  <span style={{ color: "var(--emerald-400)" }}>✓</span> Chapter 3 methodology drafting
                 </div>
                 <div className="trust-item">
                   <span style={{ color: "var(--emerald-400)" }}>✓</span> Word (.docx) & PDF Export
@@ -2183,10 +2285,10 @@ export default function Home() {
                       <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                         <span style={{ fontSize: "1.2rem" }}>✨</span>
                         <span style={{ fontSize: "0.88rem", color: "var(--violet-300)" }}>
-                          <strong>AI Academic Copilot:</strong> Verified APA citation inserted: <em>Adebayo & Okon (2023)</em>. Problem statement aligns with Research Objective #1.
+                          <strong>Illustrative example:</strong> Review each citation against an approved scholarly record and check the problem statement and objectives with your supervisor.
                         </span>
                       </div>
-                      <span className="badge badge-emerald">Objective Aligned</span>
+                      <span className="badge badge-violet">Example only</span>
                     </div>
                   </div>
                 </div>
@@ -2194,24 +2296,24 @@ export default function Home() {
             </div>
           </section>
 
-          {/* METRICS & STATS BAR */}
+          {/* PILOT CAPABILITIES (NO UNVERIFIED USAGE CLAIMS) */}
           <section className="container">
             <div className="glass-card stats-bar">
               <div className="stat-item">
-                <div className="stat-number">14,200+</div>
-                <div className="stat-label">Final-Year Projects Planned</div>
+                <div className="stat-number">Plan</div>
+                <div className="stat-label">Draft topics and review them with a supervisor</div>
               </div>
               <div className="stat-item">
-                <div className="stat-number">98.4%</div>
-                <div className="stat-label">Supervisor Chapter Acceptance Rate</div>
+                <div className="stat-number">Draft</div>
+                <div className="stat-label">Write chapters using supplied project material</div>
               </div>
               <div className="stat-item">
-                <div className="stat-number">45+</div>
-                <div className="stat-label">University Academic Disciplines</div>
+                <div className="stat-number">Review</div>
+                <div className="stat-label">Track supervisor feedback and chapter links</div>
               </div>
               <div className="stat-item">
-                <div className="stat-number">100%</div>
-                <div className="stat-label">Zero-Hallucination Policy</div>
+                <div className="stat-number">Export</div>
+                <div className="stat-label">Prepare Word or PDF drafts for review</div>
               </div>
             </div>
           </section>
@@ -2220,9 +2322,9 @@ export default function Home() {
           <section className="features-section" id="features">
             <div className="container">
               <div className="section-header">
-                <div className="badge badge-violet">Comprehensive Academic Suite</div>
+                <div className="badge badge-violet">Early student pilot prototype</div>
                 <h2 className="section-title">
-                  Everything You Need from <span className="text-gradient">Topic Defense</span> to <span className="text-gradient-alt">Final Bound Manuscript</span>
+                  A guided workspace from <span className="text-gradient">topic planning</span> to <span className="text-gradient-alt">manuscript review</span>
                 </h2>
                 <p className="section-subtitle">
                   Designed specifically around undergraduate and postgraduate project structures, supervisor feedback routines, and citation requirements.
@@ -2235,12 +2337,12 @@ export default function Home() {
                   <div className="feature-icon-box">💡</div>
                   <h3 className="feature-title">AI Project Topic Assistant</h3>
                   <p className="feature-desc">
-                    Overcome topic choice anxiety. Input your course of study and research interests to generate viable, novel, and supervisor-ready topics with formulated research problems and feasible objectives.
+                    Generate draft topic options with problem statements, aims, objectives, and research questions from your department and interests. Suggestions are not confirmed as novel, approved, or feasible; review them with your supervisor.
                   </p>
                   <div className="feature-tag-list">
-                    <span className="feature-tag">Topic Feasibility</span>
+                    <span className="feature-tag">Feasibility questions</span>
                     <span className="feature-tag">Problem Statement</span>
-                    <span className="feature-tag">Discipline Tailored</span>
+                    <span className="feature-tag">Supervisor review</span>
                   </div>
                 </div>
 
@@ -2249,7 +2351,7 @@ export default function Home() {
                   <div className="feature-icon-box">✍️</div>
                   <h3 className="feature-title">Chapter-by-Chapter Studio</h3>
                   <p className="feature-desc">
-                    Never stare at a 100-page blank document again. Work chapter-by-chapter with structured sections: Background, Problem Statement, Empirical Review, Methodology, and Findings.
+                    Draft and revise chapters using your department guideline, project documents, and previous chapters. Review each draft and include only research facts you can support.
                   </p>
                   <div className="feature-tag-list">
                     <span className="feature-tag">5-Chapter Format</span>
@@ -2263,7 +2365,7 @@ export default function Home() {
                   <div className="feature-icon-box">📚</div>
                   <h3 className="feature-title">Credible Source & Citation Manager</h3>
                   <p className="feature-desc">
-                    Seamlessly format citations in APA 7th, Harvard, MLA, Chicago, and IEEE. Connect with verified bibliographic records from OpenAlex and Crossref without made-up citations.
+                    Search OpenAlex for scholarly records, add relevant works to your reference list, and format references in supported styles. Check each record and confirm it supports the claim before citing it.
                   </p>
                   <div className="feature-tag-list">
                     <span className="feature-tag">APA 7th</span>
@@ -2275,28 +2377,27 @@ export default function Home() {
                 {/* Feature 4 */}
                 <div className="glass-card feature-card">
                   <div className="feature-icon-box">🔬</div>
-                  <h3 className="feature-title">Methodology & Sampling Assistant</h3>
+                  <h3 className="feature-title">Chapter 3 Methodology Drafting</h3>
                   <p className="feature-desc">
-                    Plan Chapter Three with confidence. Formulate research designs, sample sizes using Taro Yamane or Cochran formulas, questionnaire drafts, and reliability validation criteria.
+                    Draft Chapter 3 and estimate sample size using Yamane or Cochran formulas. Treat the estimate as a planning aid and confirm the method with your supervisor.
                   </p>
                   <div className="feature-tag-list">
-                    <span className="feature-tag">Taro Yamane</span>
-                    <span className="feature-tag">Questionnaire Builder</span>
-                    <span className="feature-tag">Qual & Quant</span>
+                    <span className="feature-tag">Yamane & Cochran estimates</span>
+                    <span className="feature-tag">Assumptions saved with project</span>
                   </div>
                 </div>
 
                 {/* Feature 5 */}
                 <div className="glass-card feature-card">
                   <div className="feature-icon-box">🛡️</div>
-                  <h3 className="feature-title">Project Consistency Checker</h3>
+                  <h3 className="feature-title">Cross-Chapter Review Checklist</h3>
                   <p className="feature-desc">
-                    Ensure your research questions strictly align with your research objectives, methodology, questionnaire items, and Chapter 5 conclusions before submitting to your supervisor.
+                    Review how your questions, methods, findings, and conclusions connect. The checklist tracks your own review and does not claim to judge meaning automatically.
                   </p>
                   <div className="feature-tag-list">
-                    <span className="feature-tag">Alignment Matrix</span>
-                    <span className="feature-tag">Hypothesis Check</span>
-                    <span className="feature-tag">Supervisor Ready</span>
+                    <span className="feature-tag">Student-checked</span>
+                    <span className="feature-tag">Chapter links</span>
+                    <span className="feature-tag">Review tracking</span>
                   </div>
                 </div>
 
@@ -2305,7 +2406,7 @@ export default function Home() {
                   <div className="feature-icon-box">📝</div>
                   <h3 className="feature-title">Supervisor Revision & DOCX Export</h3>
                   <p className="feature-desc">
-                    Log and track supervisor corrections per chapter. Once approved, export your entire project into a clean Microsoft Word (.docx/.doc) document with Times New Roman 1.5 spacing.
+                    Log supervisor corrections by chapter, review each revision, and export an editable Word (.docx) or print-ready PDF draft. Check your department&apos;s required formatting before submission.
                   </p>
                   <div className="feature-tag-list">
                     <span className="feature-tag">Feedback Tracker</span>
@@ -2314,6 +2415,9 @@ export default function Home() {
                   </div>
                 </div>
               </div>
+              <p className="visual-plan-note" style={{ marginTop: "20px", textAlign: "center" }}>
+                Today&apos;s prototype is student-first. University-wide project records, duplicate-topic checks across schools, and supervisor portals are future plans, not available pilot features.
+              </p>
             </div>
           </section>
 
@@ -2333,7 +2437,7 @@ export default function Home() {
                   <div className="step-number">01</div>
                   <h4 className="step-title">Setup & Topic Ideation</h4>
                   <p className="step-desc">
-                    Provide your university, department, and degree level. Generate or refine a tailored project topic with problem statements and verified research objectives.
+                    Provide your university, department, degree level, and research interest. Review draft topic suggestions, objectives, and research questions with your supervisor.
                   </p>
                 </div>
 
@@ -2341,7 +2445,7 @@ export default function Home() {
                   <div className="step-number">02</div>
                   <h4 className="step-title">Generate Department Outline</h4>
                   <p className="step-desc">
-                    Adopt your department&apos;s approved structure. Automatically create title pages, certification, dedication, and 5-chapter subsections.
+                    Upload your department guideline to extract a draft outline, then review it against the approved structure. ProjectPilot also prepares editable front matter.
                   </p>
                 </div>
 
@@ -2349,7 +2453,7 @@ export default function Home() {
                   <div className="step-number">03</div>
                   <h4 className="step-title">Chapter-by-Chapter Drafting</h4>
                   <p className="step-desc">
-                    Draft each section with AI prompts for clarity, conceptual frameworks, methodology justification, and real-time citation insertion.
+                    Draft chapters from your project details and supplied sources. Add and check scholarly references before using them in your manuscript.
                   </p>
                 </div>
 
@@ -2357,9 +2461,32 @@ export default function Home() {
                   <div className="step-number">04</div>
                   <h4 className="step-title">Supervisor Review & Export</h4>
                   <p className="step-desc">
-                    Log supervisor corrections, verify cross-chapter consistency, and export a formatted Microsoft Word manuscript ready for hard-cover binding.
+                    Log supervisor corrections, complete the cross-chapter review checklist, and export a formatted Word or PDF draft for supervisor review.
                   </p>
                 </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="features-section" aria-labelledby="how-built-title">
+            <div className="container">
+              <div className="section-header">
+                <div className="badge badge-violet">Clear about what the prototype does</div>
+                <h2 id="how-built-title" className="section-title">What uses AI, data services, and direct checks?</h2>
+              </div>
+              <div className="features-grid">
+                <article className="glass-card feature-card">
+                  <h3 className="feature-title">AI-assisted drafting</h3>
+                  <p className="feature-desc">Topic suggestions, outline extraction, chapter and abstract drafts, and supervisor-feedback revisions use Gemini when requested. Review outputs for accuracy and follow your institution&apos;s AI policy.</p>
+                </article>
+                <article className="glass-card feature-card">
+                  <h3 className="feature-title">Account storage and scholarly search</h3>
+                  <p className="feature-desc">Signed-in projects are stored in the connected Neon database. Scholarly searches query OpenAlex; students choose which results to add and check whether each source supports their claims.</p>
+                </article>
+                <article className="glass-card feature-card">
+                  <h3 className="feature-title">Calculations, formatting, and student review</h3>
+                  <p className="feature-desc">Yamane and Cochran estimates use deterministic formulas. Document extraction and export use application code. Students confirm the cross-chapter checklist and review every calculation and exported draft.</p>
+                </article>
               </div>
             </div>
           </section>
@@ -2376,7 +2503,7 @@ export default function Home() {
                     Committed to Research Rigor, Not Shortcut Plagiarism.
                   </h3>
                   <p style={{ color: "var(--text-secondary)", fontSize: "1rem", lineHeight: "1.7" }}>
-                    ProjectPilot is strictly designed as an academic guide and writing companion. It helps students understand <em>why</em> each section matters, structures their arguments, and prevents hallucinated references, ensuring your final submission represents authentic, defendable academic contribution.
+                    ProjectPilot is an early academic planning and drafting tool. AI-generated text and references can be wrong; review every claim and citation, follow your institution&apos;s AI policy, and confirm research decisions with your supervisor.
                   </p>
                 </div>
 
@@ -2384,9 +2511,9 @@ export default function Home() {
                   <div className="integrity-point">
                     <div className="point-icon">✓</div>
                     <div>
-                      <strong style={{ color: "#ffffff", display: "block" }}>No Hallucinated Citations</strong>
+                      <strong style={{ color: "#ffffff", display: "block" }}>Scholarly record search</strong>
                       <span style={{ color: "var(--text-secondary)", fontSize: "0.9rem" }}>
-                        All bibliographic metadata is verified against published academic records (Crossref & OpenAlex).
+                        Search OpenAlex metadata and add references deliberately. A matching record does not confirm that a source supports a particular claim.
                       </span>
                     </div>
                   </div>
@@ -2394,9 +2521,9 @@ export default function Home() {
                   <div className="integrity-point">
                     <div className="point-icon">✓</div>
                     <div>
-                      <strong style={{ color: "#ffffff", display: "block" }}>Student Voice Preserved</strong>
+                      <strong style={{ color: "#ffffff", display: "block" }}>Student review required</strong>
                       <span style={{ color: "var(--text-secondary)", fontSize: "0.9rem" }}>
-                        AI suggestions act as critical editors, not automated ghostwriters. You retain full authorship.
+                        AI may draft prose. Students must check it, make it their own, and disclose AI use as required by their institution.
                       </span>
                     </div>
                   </div>
@@ -2404,9 +2531,9 @@ export default function Home() {
                   <div className="integrity-point">
                     <div className="point-icon">✓</div>
                     <div>
-                      <strong style={{ color: "#ffffff", display: "block" }}>Institutional Policy Compliant</strong>
+                      <strong style={{ color: "#ffffff", display: "block" }}>Department-guided, not a policy guarantee</strong>
                       <span style={{ color: "var(--text-secondary)", fontSize: "0.9rem" }}>
-                        Conforms to NUC guidelines, British university standards, and global dissertation ethics policies.
+                        Uploaded department guidance can inform the outline and formatting. Confirm current requirements with your department.
                       </span>
                     </div>
                   </div>
@@ -2422,7 +2549,7 @@ export default function Home() {
                 Ready to Complete Your Final-Year Project with Confidence?
               </h2>
               <p style={{ color: "var(--text-secondary)", fontSize: "1.1rem", maxWidth: "640px", margin: "0 auto 30px" }}>
-                Join thousands of final-year undergraduate and postgraduate students organizing, drafting, and graduating on time.
+                Try the early prototype and help shape a student pilot with feedback on the complete project workflow.
               </p>
               <div style={{ display: "flex", gap: "16px", justifyContent: "center", flexWrap: "wrap" }}>
                 <button
@@ -2476,9 +2603,7 @@ export default function Home() {
                   <h4>Academic Guides</h4>
                   <ul className="footer-links">
                     <li><span className="footer-link">APA 7th Edition Guide</span></li>
-                    <li><span className="footer-link">Taro Yamane Calculator</span></li>
-                    <li><span className="footer-link">Literature Review Matrix</span></li>
-                    <li><span className="footer-link">Questionnaire Templates</span></li>
+                    <li><span className="footer-link">Chapter 3 Methodology Guidance</span></li>
                   </ul>
                 </div>
 
@@ -2495,7 +2620,7 @@ export default function Home() {
 
               <div className="footer-bottom">
                 <div>© 2026 ProjectPilot Technologies Inc. All rights reserved.</div>
-                <div>Designed for Nigerian & Global University Scholars.</div>
+                <div>Built for Nigerian student project workflows.</div>
               </div>
             </div>
           </footer>
@@ -2726,6 +2851,53 @@ export default function Home() {
                 </div>
               </div>
             </div>
+
+            <section className="glass-card" aria-labelledby="consistency-review-title" style={{ margin: "0 0 28px", padding: "22px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px", marginBottom: "8px" }}>
+                <div>
+                  <h3 id="consistency-review-title" style={{ margin: 0, color: "#fff", fontSize: "1.1rem" }}>Cross-chapter review</h3>
+                  <p style={{ margin: "6px 0 0", color: "var(--text-muted)", fontSize: "0.84rem" }}>
+                    Review these links yourself and mark them complete. This checklist tracks your review; it does not automatically verify meaning.
+                  </p>
+                </div>
+                <span className="badge badge-violet">
+                  {CONSISTENCY_REVIEW_ITEMS.filter((item) => project.consistencyReview?.[item.id]).length} / {CONSISTENCY_REVIEW_ITEMS.length} reviewed
+                </span>
+              </div>
+              <div style={{ display: "grid", gap: "10px", marginTop: "16px" }}>
+                {CONSISTENCY_REVIEW_ITEMS.map((item) => {
+                  const reviewed = project.consistencyReview?.[item.id] === true;
+                  return (
+                    <div key={item.id} className="consistency-review-item" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto auto", gap: "12px", alignItems: "center", padding: "12px", border: "1px solid rgba(148, 163, 184, 0.18)", borderRadius: "10px", background: "rgba(15, 23, 42, 0.45)" }}>
+                      <div>
+                        <strong style={{ color: "#fff", fontSize: "0.9rem" }}>{item.title}</strong>
+                        <p style={{ margin: "4px 0 0", color: "var(--text-muted)", fontSize: "0.8rem" }}>{item.prompt}</p>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => { setCurrentChapter(item.chapters[0]); setActiveView("studio"); }}
+                        aria-label={`Open Chapter ${item.chapters[0]} to review ${item.title.toLowerCase()}`}
+                      >
+                        Review Ch. {item.chapters.join(" & ")}
+                      </button>
+                      <label style={{ display: "flex", alignItems: "center", gap: "7px", color: reviewed ? "var(--emerald-400)" : "var(--text-secondary)", fontSize: "0.82rem", whiteSpace: "nowrap", cursor: "pointer" }}>
+                        <input
+                          type="checkbox"
+                          checked={reviewed}
+                          onChange={(event) => setProject((current) => ({
+                            ...current,
+                            consistencyReview: { ...(current.consistencyReview || {}), [item.id]: event.target.checked }
+                          }))}
+                          aria-label={`Mark ${item.title.toLowerCase()} as ${reviewed ? "not reviewed" : "reviewed"}`}
+                        />
+                        Reviewed
+                      </label>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
 
             {/* MAIN DASHBOARD CONTENT */}
             <div className="dashboard-overview-grid">
@@ -3310,12 +3482,12 @@ export default function Home() {
                     onChange={handleEditorChange}
                     placeholder="Draft your chapter here. Use the Insert Table and Draw Diagram tools above to add academic visuals directly into your manuscript..."
                   />
-                  <div className={`word-count-status ${wordCount >= 2000 ? "meets-minimum" : ""}`} aria-live="polite" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div className={`word-count-status ${wordCount >= 1800 ? "meets-minimum" : ""}`} aria-live="polite" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <span>
-                      {wordCount >= 2000
-                        ? `🎉 Full Chapter Depth (${wordCount.toLocaleString()} words, ~${Math.round(wordCount / 280)} pages)`
+                      {wordCount >= 1800
+                        ? `✓ Chapter Drafted (${wordCount.toLocaleString()} words, ~${Math.round(wordCount / 280)} pages)`
                         : wordCount >= 600
-                        ? `✓ Chapter Drafted (${wordCount.toLocaleString()} words, ~${Math.round(wordCount / 280)} pgs). Use "Expand & Deepen" to reach full 2,500+ words.`
+                        ? `✓ Chapter Drafted (${wordCount.toLocaleString()} words, ~${Math.round(wordCount / 280)} pgs). Review it and expand sections that need more detail.`
                         : `${wordCount.toLocaleString()} words (~${Math.max(1, Math.round(wordCount / 280))} pages) • Aim for 1,800–2,400 focused words per chapter.`}
                     </span>
                     <span style={{ fontSize: "0.8rem", color: "var(--violet-300)", fontWeight: "600" }}>
@@ -3548,6 +3720,28 @@ export default function Home() {
               </button>
             </div>
 
+            {project.topicPlan?.title && (
+              <div className="ai-card">
+                <h4>Working topic plan</h4>
+                    <p className="visual-plan-note">Draft topic suggestions are not evidence of approval or novelty. Edit them to reflect your department and supervisor&apos;s guidance; changes save with the project.</p>
+                    <label className="form-label" htmlFor="topic-plan-status">Supervisor topic status (your record)</label>
+                    <select id="topic-plan-status" className="form-select" value={project.topicPlan.supervisorApproval || "not_confirmed"} onChange={(event) => setProject((current) => ({ ...current, topicPlan: { ...current.topicPlan, supervisorApproval: event.target.value } }))}>
+                      <option value="not_confirmed">Not discussed / not confirmed</option>
+                      <option value="under_review">Discussed; awaiting decision</option>
+                      <option value="approved">I recorded this as approved</option>
+                    </select>
+                    <p className="visual-plan-note">This status is entered by you and is not verified by ProjectPilot.</p>
+                <label className="form-label" htmlFor="topic-plan-problem">Problem to investigate</label>
+                <textarea id="topic-plan-problem" className="refinement-input" rows="3" value={project.topicPlan.problemStatement || ""} onChange={(event) => setProject((current) => ({ ...current, topicPlan: { ...current.topicPlan, problemStatement: event.target.value } }))} />
+                <label className="form-label" htmlFor="topic-plan-aim">Research aim</label>
+                <textarea id="topic-plan-aim" className="refinement-input" rows="2" value={project.topicPlan.aim || ""} onChange={(event) => setProject((current) => ({ ...current, topicPlan: { ...current.topicPlan, aim: event.target.value } }))} />
+                <label className="form-label" htmlFor="topic-plan-objectives">Objectives (one per line)</label>
+                <textarea id="topic-plan-objectives" className="refinement-input" rows="4" value={(project.topicPlan.objectives || []).join("\n")} onChange={(event) => setProject((current) => ({ ...current, topicPlan: { ...current.topicPlan, objectives: event.target.value.split(/\r?\n/).map((item) => item.trim()).filter(Boolean).slice(0, 5) } }))} />
+                <label className="form-label" htmlFor="topic-plan-questions">Research questions (one per line)</label>
+                <textarea id="topic-plan-questions" className="refinement-input" rows="4" value={(project.topicPlan.researchQuestions || []).join("\n")} onChange={(event) => setProject((current) => ({ ...current, topicPlan: { ...current.topicPlan, researchQuestions: event.target.value.split(/\r?\n/).map((item) => item.trim()).filter(Boolean).slice(0, 5) } }))} />
+              </div>
+            )}
+
             <div className="ai-card">
               <h4>Project type and findings</h4>
               <select
@@ -3566,12 +3760,12 @@ export default function Home() {
                 onChange={(e) => setFindings(e.target.value)}
                 placeholder={
                   (project.projectType || "empirical") === "empirical"
-                    ? "Paste real data/results (optional): e.g. 150 surveyed teachers, 78% agreement, t=2.34. If left blank, ProjectPilot acts as the student to self-generate realistic raw data, demographic tables, and statistical results!"
-                    : "Paste system outputs (optional): performance metrics, benchmark results, or test cases. If left blank, ProjectPilot acts as the student to self-generate realistic specifications."
+                    ? "Paste findings you actually collected or analyzed, such as participant counts, survey results, or statistical tests. If you have not collected results yet, leave this blank."
+                    : "Paste actual system outputs, performance metrics, benchmark results, or test cases. Leave this blank if testing has not been completed."
                 }
               />
               <p className="visual-plan-note" style={{ color: "var(--violet-200)", lineHeight: "1.4" }}>
-                💡 <strong>Student-Proxy Data Generation:</strong> If you do not have survey or test numbers yet, the AI acts as the student to self-generate realistic raw data tables and statistical findings so your chapter is 100% complete and ready. You can easily adjust the figures later!
+                💡 Only include results you actually collected or analyzed. When results are missing, ProjectPilot should describe the planned method without presenting invented data as real findings.
               </p>
               <button className="btn btn-secondary btn-sm" onClick={buildOutlineFromGuideline} disabled={isOutlineLoading || !projectContext}>
                 {isOutlineLoading
@@ -3580,6 +3774,111 @@ export default function Home() {
                     ? "Build outline from project materials"
                     : "Build outline from guideline"}
               </button>
+            </div>
+
+            <div className="ai-card">
+              <h4>Chapter 3 sample-size estimator</h4>
+              <p className="visual-plan-note">
+                Yamane uses n = N / (1 + N e²). Cochran uses Z²p(1−p) / e² with a finite-population correction. Estimates assume the selected method fits your study; confirm the method, sampling design, and assumptions with your department or supervisor.
+              </p>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "12px", marginTop: "12px" }}>
+                <label className="form-label" htmlFor="sampling-method">
+                  Formula
+                  <select
+                    id="sampling-method"
+                    className="form-select"
+                    value={methodologySampling.method}
+                    onChange={(event) => setProject((current) => ({ ...current, methodologySampling: { ...methodologySampling, method: event.target.value } }))}
+                  >
+                    <option value="yamane">Yamane (finite population)</option>
+                    <option value="cochran">Cochran (finite population)</option>
+                  </select>
+                </label>
+                <label className="form-label" htmlFor="sampling-population">
+                  Population size
+                  <input
+                    id="sampling-population"
+                    className="form-input"
+                    type="number"
+                    min="1"
+                    max="1000000000"
+                    step="1"
+                    inputMode="numeric"
+                    value={methodologySampling.population}
+                    onChange={(event) => setProject((current) => ({ ...current, methodologySampling: { ...methodologySampling, population: event.target.value } }))}
+                    placeholder="e.g. 1200"
+                  />
+                </label>
+                <label className="form-label" htmlFor="sampling-margin-error">
+                  Margin of error (%)
+                  <input
+                    id="sampling-margin-error"
+                    className="form-input"
+                    type="number"
+                    min="1"
+                    max="20"
+                    step="0.5"
+                    inputMode="decimal"
+                    value={methodologySampling.marginError}
+                    onChange={(event) => setProject((current) => ({ ...current, methodologySampling: { ...methodologySampling, marginError: event.target.value } }))}
+                  />
+                </label>
+                {methodologySampling.method === "cochran" && (
+                  <>
+                    <label className="form-label" htmlFor="sampling-confidence">
+                      Confidence level
+                      <select
+                        id="sampling-confidence"
+                        className="form-select"
+                        value={methodologySampling.confidence}
+                        onChange={(event) => setProject((current) => ({ ...current, methodologySampling: { ...methodologySampling, confidence: event.target.value } }))}
+                      >
+                        <option value="90">90%</option>
+                        <option value="95">95%</option>
+                        <option value="99">99%</option>
+                      </select>
+                    </label>
+                    <label className="form-label" htmlFor="sampling-proportion">
+                      Estimated proportion (%)
+                      <input
+                        id="sampling-proportion"
+                        className="form-input"
+                        type="number"
+                        min="1"
+                        max="99"
+                        step="1"
+                        inputMode="numeric"
+                        value={methodologySampling.proportion}
+                        onChange={(event) => setProject((current) => ({ ...current, methodologySampling: { ...methodologySampling, proportion: event.target.value } }))}
+                      />
+                    </label>
+                  </>
+                )}
+                <label className="form-label" htmlFor="sampling-response-rate">
+                  Expected response rate (%)
+                  <input
+                    id="sampling-response-rate"
+                    className="form-input"
+                    type="number"
+                    min="1"
+                    max="100"
+                    step="1"
+                    inputMode="numeric"
+                    value={methodologySampling.responseRate}
+                    onChange={(event) => setProject((current) => ({ ...current, methodologySampling: { ...methodologySampling, responseRate: event.target.value } }))}
+                  />
+                </label>
+              </div>
+              {samplingEstimate ? (
+                <div role="status" style={{ marginTop: "14px", padding: "14px", borderRadius: "10px", border: "1px solid rgba(16, 185, 129, 0.32)", background: "rgba(16, 185, 129, 0.08)" }}>
+                  <strong style={{ color: "var(--emerald-400)" }}>Estimated sample: {samplingEstimate.sampleSize.toLocaleString()} participants</strong>
+                  <p style={{ margin: "5px 0 0", color: "var(--text-secondary)", fontSize: "0.84rem" }}>
+                    Invite about {samplingEstimate.invitations.toLocaleString()} people at the entered response rate. {samplingEstimate.requiredInvitations > samplingEstimate.population ? "The estimate exceeds the population, so even inviting everyone may not reach the target sample at this response rate. " : ""}{samplingEstimate.method === "cochran" ? `Cochran finite-population correction; ${samplingEstimate.confidence}% confidence.` : "Yamane finite-population estimate."} This is a planning estimate, not evidence that participants were selected or data collected.
+                  </p>
+                </div>
+              ) : (
+                <p role="status" className="visual-plan-note" style={{ marginTop: "10px" }}>Enter a valid population size and assumptions to calculate an estimate.</p>
+              )}
             </div>
 
             <div className="ai-card">
@@ -4047,7 +4346,7 @@ export default function Home() {
                   <select
                     className="form-select"
                     value={newDegree}
-                    onChange={(e) => setNewDegree(e.target.value)}
+                    onChange={(e) => { setNewDegree(e.target.value); resetTopicSuggestions(); }}
                     required
                   >
                     <option value="B.Sc. Final Year Project">Undergraduate (B.Sc / B.Tech / B.A)</option>
@@ -4063,7 +4362,7 @@ export default function Home() {
                     <input
                       className="form-input"
                       value={newDept}
-                      onChange={(e) => setNewDept(e.target.value)}
+                      onChange={(e) => { setNewDept(e.target.value); resetTopicSuggestions(); }}
                       placeholder="e.g. Computer Science, Accounting"
                       required
                     />
@@ -4074,7 +4373,7 @@ export default function Home() {
                     <input
                       className="form-input"
                       value={newInstitution}
-                      onChange={(e) => setNewInstitution(e.target.value)}
+                      onChange={(e) => { setNewInstitution(e.target.value); resetTopicSuggestions(); }}
                       placeholder="e.g. UNILAG, UI, OAU, UNN, Covenant"
                       required
                     />
@@ -4120,6 +4419,61 @@ export default function Home() {
                   </div>
                 </div>
 
+                {projectSetupMode === "new" && (
+                  <section className="ai-card" aria-labelledby="topic-assistant-title">
+                    <h4 id="topic-assistant-title">Topic ideas (optional)</h4>
+                    <p className="upload-help">Describe an area you care about. You will get draft topic options with problem statements, aims, objectives, research questions, and checks to discuss with your supervisor. Suggestions are not confirmed as novel, approved, or feasible.</p>
+                    <label className="form-label" htmlFor="topic-interest">Research interest</label>
+                    <textarea
+                      id="topic-interest"
+                      className="form-textarea"
+                      rows="3"
+                      maxLength={1200}
+                      value={newTopicInterest}
+                      onChange={(event) => { setNewTopicInterest(event.target.value); resetTopicSuggestions(); }}
+                      placeholder="e.g. How mobile banking affects access to savings for small businesses in my state"
+                    />
+                    <label className="consent-label" style={{ margin: "10px 0" }}>
+                      <input type="checkbox" checked={topicConsent} onChange={(event) => setTopicConsent(event.target.checked)} />
+                      Send my degree, department, institution, and research interest to the AI service to generate topic ideas.
+                    </label>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={generateTopicIdeas} disabled={topicIdeasLoading || !topicConsent || newTopicInterest.trim().length < 8}>
+                      {topicIdeasLoading ? "Generating topic ideas..." : "Suggest 3 topic ideas"}
+                    </button>
+                    {!accountUser && <p className="upload-help" style={{ marginTop: "8px" }}>Sign in or create an account before requesting AI suggestions.</p>}
+                    {topicAssistError && <p className="form-error" role="alert">{topicAssistError}</p>}
+                    {topicIdeas.length > 0 && (
+                      <div style={{ display: "grid", gap: "10px", marginTop: "14px" }}>
+                        {topicIdeas.map((idea, index) => {
+                          const selected = selectedTopicIdea?.title === idea.title;
+                          return (
+                            <article key={`${idea.title}-${index}`} style={{ padding: "14px", border: `1px solid ${selected ? "rgba(16, 185, 129, 0.55)" : "rgba(148, 163, 184, 0.2)"}`, borderRadius: "10px", background: "rgba(15, 23, 42, 0.45)" }}>
+                              <h5 style={{ margin: "0 0 8px", color: "#fff" }}>{idea.title}</h5>
+                              <p style={{ margin: "4px 0", color: "var(--text-secondary)", fontSize: "0.82rem" }}><strong>Problem to investigate:</strong> {idea.problemStatement}</p>
+                              <p style={{ margin: "4px 0", color: "var(--text-secondary)", fontSize: "0.82rem" }}><strong>Aim:</strong> {idea.aim}</p>
+                              <details style={{ marginTop: "8px", color: "var(--text-muted)", fontSize: "0.82rem" }}>
+                                <summary>Objectives, questions, and feasibility checks</summary>
+                                <strong>Objectives</strong><ul>{idea.objectives.map((item, itemIndex) => <li key={`objective-${itemIndex}`}>{item}</li>)}</ul>
+                                <strong>Research questions</strong><ul>{idea.researchQuestions.map((item, itemIndex) => <li key={`question-${itemIndex}`}>{item}</li>)}</ul>
+                                <strong>Confirm with your supervisor</strong><ul>{idea.feasibilityChecks.map((item, itemIndex) => <li key={`check-${itemIndex}`}>{item}</li>)}</ul>
+                              </details>
+                              <button
+                                type="button"
+                                className={`btn btn-sm ${selected ? "btn-secondary" : "btn-primary"}`}
+                                style={{ marginTop: "10px" }}
+                                aria-pressed={selected}
+                                onClick={() => { setSelectedTopicIdea(idea); setNewTitle(idea.title); }}
+                              >
+                                {selected ? "Selected for project" : "Use this draft topic"}
+                              </button>
+                            </article>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+                )}
+
                 <div className="student-details-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                   <div className="form-group">
                     <label className="form-label" htmlFor="project-supervisor">Supervisor (optional)</label>
@@ -4146,7 +4500,7 @@ export default function Home() {
                     className="form-textarea"
                     rows="3"
                     value={newTitle}
-                    onChange={(e) => setNewTitle(e.target.value)}
+                    onChange={(e) => { setNewTitle(e.target.value); if (e.target.value !== selectedTopicIdea?.title) setSelectedTopicIdea(null); }}
                     placeholder="e.g. Design and Implementation of an AI-Powered Fraud Detection System for Nigerian FinTech Startups"
                     required
                   />

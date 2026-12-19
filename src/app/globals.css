@@ -2106,6 +2106,14 @@ body {
 
 /* Keep the studio's mobile layout overrides after the component base styles. */
 @media (max-width: 768px) {
+  .consistency-review-item {
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    gap: 8px !important;
+  }
+  .consistency-review-item > div:first-child { grid-column: 1 / -1; }
+  .consistency-review-item > button { justify-self: start; max-width: 100%; white-space: normal; }
+  .consistency-review-item > label { justify-self: end; }
+
   .studio-flowchart-card { padding: 12px; }
   .studio-flowchart-empty-info { min-width: 0; align-items: flex-start; }
   .studio-flowchart-empty-info > div { min-width: 0; overflow-wrap: anywhere; }

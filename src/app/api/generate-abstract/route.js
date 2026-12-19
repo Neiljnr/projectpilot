@@ -30,7 +30,8 @@ export async function POST(request) {
           store: false,
           system_instruction: `Write a comprehensive, publication-ready abstract for this student's university final-year project.
 - Length: 200 to 350 words, structured as one or two dense, scholarly paragraphs with no headings or citations.
-- Cover in logical sequence: (1) Background and problem statement, (2) Aim and research methodology (design, population, sample, tools), (3) Key empirical findings, statistical results, or system implementation outcomes (synthesize realistic, meaningful outcomes if not explicitly stated), and (4) Primary conclusions, academic contributions, and recommendations.
+- Cover in logical sequence: (1) Background and problem statement, (2) Aim and research methodology (design, population, sample, tools), (3) findings or implementation outcomes only when they are explicitly reported in the supplied chapters, and (4) conclusions and recommendations supported by those chapters. If results have not been collected or reported yet, do not invent them; state that results are pending or omit them as appropriate.
+- Do not add facts, sample sizes, statistical results, quotations, or citations that are not present in the supplied chapters.
 - STRICTLY FORBIDDEN: Never write "[PROJECT DETAIL NEEDED]", "[SOURCE NEEDED]", or any bracketed gap markers. The abstract must be 100% complete and ready for the student's final manuscript submission.`,
           input: JSON.stringify({
             project: { title: project?.title, projectType: project?.projectType || "empirical" },
