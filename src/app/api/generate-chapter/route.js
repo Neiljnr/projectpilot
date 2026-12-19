@@ -82,17 +82,16 @@ function cleanAndParseJson(text) {
 }
 
 export async function POST(request) {
-  const account = await getSignedInUser();
-  if (account.error) return Response.json({ error: account.error }, { status: account.status });
-
-  const requestBytes = Number(request.headers.get("content-length"));
-  if (Number.isFinite(requestBytes) && requestBytes > 4.5 * 1024 * 1024) {
-    return Response.json({ error: "The chapter request exceeds the 4.5 MB limit." }, { status: 413 });
-  }
-
-  const clientKey = request.headers.get("x-gemini-api-key");
-
   try {
+    const account = await getSignedInUser();
+    if (account.error) return Response.json({ error: account.error }, { status: account.status });
+
+    const requestBytes = Number(request.headers.get("content-length"));
+    if (Number.isFinite(requestBytes) && requestBytes > 4.5 * 1024 * 1024) {
+      return Response.json({ error: "The chapter request exceeds the 4.5 MB limit." }, { status: 413 });
+    }
+
+    const clientKey = request.headers.get("x-gemini-api-key");
     const body = await request.json();
     const {
       project,
@@ -556,6 +555,7 @@ For mode "supervisor-rewrite", this section does not apply: do not invent, repla
       feedbackBreakdown
     });
   } catch (error) {
+    console.error("Could not generate the chapter:", error);
     const status = error.status === 429 ? 429 : 502;
     return Response.json(
       { error: error.message || "Gemini chapter generation failed. Check the API key, model access, and quota." },

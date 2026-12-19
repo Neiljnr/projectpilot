@@ -1305,7 +1305,19 @@ export default function Home() {
           consent: allowAiProcessing
         })
       });
-      const result = await response.json();
+      const responseText = await response.text();
+      let result;
+      try {
+        result = JSON.parse(responseText);
+      } catch {
+        if (response.status === 413) {
+          throw new Error("This chapter request is too large. Remove some attached feedback images or shorten the current draft, then try again.");
+        }
+        if (response.status === 504 || response.status === 408) {
+          throw new Error("Chapter writing took too long to respond. Please try again.");
+        }
+        throw new Error(`The chapter service returned an unexpected response (HTTP ${response.status}). Please try again. If it keeps happening, contact the site administrator.`);
+      }
       if (!response.ok) throw new Error(result.error || "Chapter generation failed.");
       
       let finalDraftContent = sanitizeAcademicDraft(result.content);
@@ -3055,14 +3067,24 @@ export default function Home() {
           <section className="workspace-editor-area">
             {/* Toolbar */}
             <div className="editor-toolbar">
-              <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+              <div className="editor-toolbar-info" style={{ display: "flex", alignItems: "center", gap: "14px" }}>
                 <span className="badge badge-violet">{project.chapters[currentChapter]?.title}</span>
                 <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
                   {saveStatus}
                 </span>
+                <select
+                  className="studio-mobile-chapter-select"
+                  aria-label="Select chapter"
+                  value={currentChapter}
+                  onChange={(event) => setCurrentChapter(Number(event.target.value))}
+                >
+                  {Object.keys(project.chapters).map(Number).sort((a, b) => a - b).map((chapterNumber) => (
+                    <option key={chapterNumber} value={chapterNumber}>Chapter {chapterNumber}</option>
+                  ))}
+                </select>
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+              <div className="editor-toolbar-actions" style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                 <span style={{ fontSize: "0.83rem", color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: "8px" }}>
                   <span><strong>{wordCount.toLocaleString()}</strong> words (~{Math.max(1, Math.round(wordCount / 280))} pgs)</span>
                   <span style={{ color: "var(--text-muted)" }}>•</span>
@@ -3303,7 +3325,7 @@ export default function Home() {
                 </>
               ) : (
                 <>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+                  <div className="word-preview-toolbar" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
                     <div style={{ fontSize: "0.85rem", color: "var(--violet-300)", display: "flex", alignItems: "center", gap: "6px" }}>
                       <span>👁️</span> <strong>Word Manuscript Preview (APA 7th Format)</strong> • Chapter {currentChapter}
                     </div>
