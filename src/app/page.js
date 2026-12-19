@@ -3835,7 +3835,7 @@ export default function Home() {
                     <div className="pipeline-timer">⏱️ {elapsedSeconds}s elapsed</div>
                   </div>
                   
-                  <p className="pipeline-wait-note">Full chapter writing can take a few minutes. Keep this page open while it finishes.</p>
+                  <p className="pipeline-wait-note">Full chapter writing can take a few minutes. Keep this page open; its flowchart is added after the draft is ready.</p>
                   <div className="pipeline-bar-wrap">
                     <div 
                       className="pipeline-bar-fill" 
@@ -3860,7 +3860,7 @@ export default function Home() {
                     </div>
                     <div className={`pipeline-step ${elapsedSeconds >= 25 ? "active" : ""}`}>
                       <span className="step-icon">{elapsedSeconds >= 25 ? "●" : "○"}</span>
-                      <span>Formulating tables, figures & Mermaid diagram</span>
+                      <span>Finishing the chapter response; flowchart is added afterward</span>
                     </div>
                   </div>
                   
