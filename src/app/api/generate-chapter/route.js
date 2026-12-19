@@ -5,7 +5,7 @@ import { recordAiRequest } from "../../../lib/activity";
 import { sanitizeOrConvertMermaid, getDefaultChapterFlowchart } from "../../../lib/diagram-utils";
 import { sanitizeAcademicDraft } from "../../../lib/clean-draft";
 
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 function cleanAndParseJson(text) {
   if (typeof text !== "string") return null;

@@ -3835,6 +3835,7 @@ export default function Home() {
                     <div className="pipeline-timer">⏱️ {elapsedSeconds}s elapsed</div>
                   </div>
                   
+                  <p className="pipeline-wait-note">Full chapter writing can take a few minutes. Keep this page open while it finishes.</p>
                   <div className="pipeline-bar-wrap">
                     <div 
                       className="pipeline-bar-fill" 

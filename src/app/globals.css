@@ -1905,6 +1905,12 @@ body {
   color: #ffffff;
 }
 
+.pipeline-wait-note {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
 .pipeline-timer {
   font-size: 0.82rem;
   font-family: var(--font-mono, monospace);
