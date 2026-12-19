@@ -2008,6 +2008,13 @@ export default function Home() {
     }
   };
 
+  const navigateToLandingSection = (sectionId) => {
+    setActiveView("landing");
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }));
+  };
+
   if (!mounted) {
     return null;
   }
@@ -2034,41 +2041,30 @@ export default function Home() {
             </span>
           </div>
 
-          <nav>
+          <nav aria-label="Main navigation">
             <ul className="nav-links">
               <li>
                 <button
                   className={`nav-link ${activeView === "landing" ? "active" : ""}`}
-                  onClick={() => setActiveView("landing")}
+                  onClick={() => { setActiveView("landing"); window.scrollTo({ top: 0, behavior: "smooth" }); }}
                 >
-                  Features & Overview
+                  Home
                 </button>
               </li>
               <li>
-                <button
-                  className={`nav-link ${activeView === "dashboard" ? "active" : ""}`}
-                  onClick={() => setActiveView("dashboard")}
-                >
-                  Student Dashboard
+                <button className="nav-link" onClick={() => navigateToLandingSection("features")}>
+                  Features
                 </button>
               </li>
               <li>
-                <button
-                  className={`nav-link ${activeView === "studio" ? "active" : ""}`}
-                  onClick={() => setActiveView("studio")}
-                >
-                  Chapter Studio
-                </button>
-              </li>
-              <li>
-                <a className="nav-link" href="#how-it-works" onClick={() => setActiveView("landing")}>
+                <button className="nav-link" onClick={() => navigateToLandingSection("how-it-works")}>
                   How It Works
-                </a>
+                </button>
               </li>
               <li>
-                <a className="nav-link" href="#academic-integrity" onClick={() => setActiveView("landing")}>
+                <button className="nav-link" onClick={() => navigateToLandingSection("academic-integrity")}>
                   Academic Integrity
-                </a>
+                </button>
               </li>
             </ul>
           </nav>
@@ -2099,7 +2095,7 @@ export default function Home() {
               className="btn btn-primary btn-sm nav-new-project"
               onClick={() => setIsNewProjectModalOpen(true)}
             >
-              <span>+ New Project</span>
+              <span>+ New project</span>
             </button>
             <div className="nav-account-menu" ref={accountMenuRef}>
               <button
@@ -2123,6 +2119,12 @@ export default function Home() {
                         <strong>{accountUser.name || "Your account"}</strong>
                         <span>{accountUser.email}</span>
                       </div>
+                      <button type="button" role="menuitem" onClick={() => { setIsAccountMenuOpen(false); setActiveView("dashboard"); }}>
+                        Student dashboard
+                      </button>
+                      <button type="button" role="menuitem" onClick={() => { setIsAccountMenuOpen(false); setActiveView("studio"); }}>
+                        Chapter studio
+                      </button>
                       <button
                         type="button"
                         role="menuitem"
@@ -2183,6 +2185,17 @@ export default function Home() {
         <main>
           {/* HERO SECTION */}
           <section className="hero-section">
+            <svg className="hero-ribbon" viewBox="0 0 1440 520" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+              <defs>
+                <linearGradient id="hero-ribbon-gradient" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.05" />
+                  <stop offset="50%" stopColor="#3b82f6" stopOpacity="0.3" />
+                  <stop offset="100%" stopColor="#818cf8" stopOpacity="0.08" />
+                </linearGradient>
+              </defs>
+              <path d="M-80 28 C 170 42, 148 344, 438 344 S 810 132, 1058 232 S 1310 430, 1520 438 L1520 500 C 1270 494, 1170 304, 1010 294 S 682 425, 414 405 S 128 115,-80 104 Z" fill="url(#hero-ribbon-gradient)" />
+              <path d="M-70 68 C 176 78, 180 365, 456 365 S 820 150, 1070 254 S 1334 448, 1510 454" fill="none" stroke="#60a5fa" strokeOpacity="0.34" strokeWidth="2" />
+            </svg>
             <div className="container hero-content">
               <div className="badge badge-violet">
                 <span className="pulse-dot"></span>
@@ -2190,15 +2203,12 @@ export default function Home() {
               </div>
 
               <h1 className="hero-title">
-                Transform Your Final-Year Project from a{" "}
-                <span className="text-gradient">Blank Page</span> to{" "}
-                <span className="text-gradient-alt">Submission-Ready</span>.
+                A clearer path from research topic to{" "}
+                <span className="text-gradient-alt">project draft</span>.
               </h1>
 
               <p className="hero-subtitle">
-                One guided workspace. Overcome topic uncertainty, structure Chapters 1 through 5
-                with departmental accuracy, manage APA/Harvard references, and format your entire manuscript
-                with supervisor-approved academic standards.
+                Plan, draft, and review your research project in one workspace, shaped by your department&apos;s guidance and the materials you provide. Review every AI draft with your supervisor before submission.
               </p>
 
               <div className="hero-cta-group">
@@ -2209,39 +2219,20 @@ export default function Home() {
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                     <path d="M12 5v14M5 12h14" />
                   </svg>
-                  <span>Start Your Project Free</span>
+                  <span>Start a project</span>
                 </button>
                 <button
                   className="btn btn-secondary btn-lg"
-                  onClick={() => setActiveView("studio")}
+                  onClick={() => navigateToLandingSection("features")}
                 >
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                     <polygon points="5 3 19 12 5 21 5 3"></polygon>
                   </svg>
-                  <span>Explore Live Chapter Studio</span>
-                </button>
-                <button
-                  className="btn btn-accent btn-lg"
-                  onClick={() => setActiveView("dashboard")}
-                >
-                  <span>Open Student Dashboard</span>
+                  <span>Explore the platform</span>
                 </button>
               </div>
 
-              <div className="hero-trust">
-                <div className="trust-item">
-                  <span style={{ color: "var(--emerald-400)" }}>✓</span> Drafts use supplied project sources
-                </div>
-                <div className="trust-item">
-                  <span style={{ color: "var(--emerald-400)" }}>✓</span> Department-guided chapter structure
-                </div>
-                <div className="trust-item">
-                  <span style={{ color: "var(--emerald-400)" }}>✓</span> Chapter 3 methodology drafting
-                </div>
-                <div className="trust-item">
-                  <span style={{ color: "var(--emerald-400)" }}>✓</span> Word (.docx) & PDF Export
-                </div>
-              </div>
+              <p className="hero-capability-line">Department-guided setup <span>·</span> Student-reviewed drafts <span>·</span> Supervisor feedback tracking</p>
 
               {/* INTERACTIVE MOCKUP SHOWCASE */}
               <div className="hero-mockup-wrapper">
