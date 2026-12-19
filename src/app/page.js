@@ -1857,7 +1857,7 @@ export default function Home() {
   }
 
   return (
-    <div suppressHydrationWarning style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+    <div suppressHydrationWarning style={{ minHeight: "100svh", display: "flex", flexDirection: "column" }}>
       {/* ========================================================
           NAVIGATION BAR
          ======================================================== */}

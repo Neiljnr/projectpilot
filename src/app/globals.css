@@ -63,6 +63,7 @@ body {
   background-color: var(--navy-950);
   color: var(--text-primary);
   min-height: 100vh;
+  min-height: 100svh;
   line-height: 1.6;
   width: 100%;
   max-width: 100%;
@@ -73,6 +74,22 @@ body {
     radial-gradient(circle at 85% 35%, rgba(124, 58, 237, 0.1) 0%, transparent 40%),
     radial-gradient(circle at 50% 85%, rgba(56, 189, 248, 0.08) 0%, transparent 50%);
   background-attachment: fixed;
+}
+
+/* iOS Safari can make fixed backgrounds and blurred sticky bars drift while scrolling. */
+@supports (-webkit-touch-callout: none) {
+  body {
+    min-height: 100svh;
+    background-attachment: scroll;
+  }
+
+  .navbar {
+    position: relative;
+    top: auto;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    transition: none;
+  }
 }
 
 /* Scrollbar */
