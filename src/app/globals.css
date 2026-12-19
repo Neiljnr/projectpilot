@@ -286,14 +286,20 @@ body {
 }
 
 .nav-inner {
-  display: flex;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
   align-items: center;
-  justify-content: space-between;
+  column-gap: clamp(10px, 1vw, 20px);
   height: 76px;
+}
+
+.nav-inner.container {
+  max-width: 1600px;
 }
 
 .logo-brand {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 12px;
   text-decoration: none;
@@ -302,6 +308,7 @@ body {
   color: #ffffff;
   letter-spacing: -0.02em;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .logo-icon {
@@ -318,20 +325,23 @@ body {
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 24px;
+  justify-content: center;
+  gap: clamp(2px, 0.65vw, 12px);
   list-style: none;
+  min-width: 0;
 }
 
 .nav-link {
   color: var(--text-secondary);
   font-weight: 500;
-  font-size: 0.95rem;
+  font-size: clamp(0.76rem, 0.8vw, 0.9rem);
   transition: all 0.2s ease;
   cursor: pointer;
   background: none;
   border: none;
-  padding: 8px 12px;
+  padding: 6px clamp(5px, 0.55vw, 9px);
   border-radius: var(--radius-sm);
+  white-space: nowrap;
 }
 
 .nav-link:hover {
@@ -346,10 +356,21 @@ body {
   font-weight: 600;
 }
 
+.nav-inner > nav {
+  min-width: 0;
+}
+
 .nav-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  min-width: 0;
+}
+
+.nav-key-status,
+.nav-new-project {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .nav-account-menu {
@@ -1243,9 +1264,24 @@ body {
   .dashboard-overview-grid { grid-template-columns: 1fr; }
 }
 
+@media (max-width: 1280px) {
+  .nav-links > li:nth-child(n + 4) { display: none; }
+  .nav-links { gap: 2px; }
+}
+
+@media (max-width: 1080px) {
+  .nav-actions > .nav-key-status { display: none !important; }
+}
+
+@media (max-width: 900px) and (min-width: 769px) {
+  .nav-inner > nav { display: none; }
+  .nav-actions { grid-column: 3; justify-self: end; }
+}
+
 @media (max-width: 768px) {
   .container { padding-left: 16px; padding-right: 16px; }
   .nav-inner {
+    display: flex;
     height: auto;
     min-height: 64px;
     flex-wrap: wrap;

@@ -6,7 +6,7 @@ const nextConfig = {
   experimental: {
     agentUpgrade: "security",
   },
-  serverExternalPackages: ["pdf-parse"],
+  serverExternalPackages: ["pdf-parse", "@napi-rs/canvas"],
   outputFileTracingIncludes: {
     "/api/project-documents": ["./node_modules/pdfjs-dist/legacy/build/**/*"],
   },

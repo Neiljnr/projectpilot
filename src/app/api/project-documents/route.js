@@ -20,6 +20,7 @@ async function extractText(file, buffer) {
   let text;
 
   if (extension === "pdf") {
+    await import("pdf-parse/worker");
     const { PDFParse } = await import("pdf-parse");
     PDFParse.setWorker(
       pathToFileURL(join(process.cwd(), "node_modules", "pdfjs-dist", "legacy", "build", "pdf.worker.mjs")).href
