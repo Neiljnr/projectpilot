@@ -103,6 +103,15 @@ export default function AdminDashboard() {
         </div>
 
         {error && <div className={styles.error} role="alert">{error}</div>}
+        {!!data?.warnings?.length && (
+          <div className={styles.notice} role="status">
+            <span className={styles.noticeDot} />
+            <p>
+              Registered accounts loaded, but some optional dashboard data is unavailable: {data.warnings.join(", ")}.
+              Apply the corresponding database migrations to restore those metrics.
+            </p>
+          </div>
+        )}
 
         <section className={styles.metrics} aria-label="Platform metrics">
           <Metric label="Registered accounts" value={summary?.totalUsers ?? "—"} detail="All accounts" />

@@ -11,13 +11,23 @@ export async function GET() {
 
   try {
     const sql = getDatabase();
+    const warnings = [];
+    const optionalQuery = async (label, query) => {
+      try {
+        return await query();
+      } catch (error) {
+        console.error(`Could not load admin ${label}:`, error);
+        warnings.push(label);
+        return [];
+      }
+    };
     const [userRows, projectRows, usageRows, activityRows, trackingRows, pageViewRows] = await Promise.all([
       sql`
         SELECT u.id::text AS "userId", u.name, u.email, u."createdAt" AS "createdAt"
         FROM neon_auth."user" u
         ORDER BY u."createdAt" DESC
       `,
-      sql`
+      optionalQuery("project data", () => sql`
         SELECT
           p.user_id AS "userId",
           p.project_id AS id,
@@ -50,8 +60,8 @@ export async function GET() {
           ) AS chapter(key, value)
         ) AS stats
         ORDER BY p.updated_at DESC
-      `,
-      sql`
+      `),
+      optionalQuery("usage data", () => sql`
         SELECT
           user_id AS "userId",
           (COUNT(*) FILTER (WHERE event_type = 'ai_request'))::int AS "aiRequests",
@@ -89,8 +99,8 @@ export async function GET() {
           MAX(created_at) AS "lastEventAt"
         FROM projectpilot_activity
         GROUP BY user_id
-      `,
-      sql`
+      `),
+      optionalQuery("activity data", () => sql`
         SELECT
           a.id,
           u.name,
@@ -111,16 +121,16 @@ export async function GET() {
           ON p.user_id = a.user_id AND p.project_id = a.project_id
         ORDER BY a.created_at DESC
         LIMIT 100
-      `,
-      sql`SELECT MIN(created_at) AS "trackingStartedAt" FROM projectpilot_activity`,
-      sql`
+      `),
+      optionalQuery("activity tracking date", () => sql`SELECT MIN(created_at) AS "trackingStartedAt" FROM projectpilot_activity`),
+      optionalQuery("page visit data", () => sql`
         SELECT COUNT(*)::int AS "totalViews",
           COUNT(DISTINCT visitor_hash)::int AS "uniqueVisitors",
           COUNT(*) FILTER (WHERE created_at >= now() - interval '30 days')::int AS "views30Days",
           COUNT(DISTINCT visitor_hash) FILTER (WHERE created_at >= now() - interval '30 days')::int AS "visitors30Days",
           MIN(created_at) AS "trackingStartedAt"
         FROM projectpilot_page_views
-      `
+      `)
     ]);
 
     const projectsByUser = new Map();
@@ -231,6 +241,7 @@ export async function GET() {
         },
         users,
         activities: activityRows,
+        warnings,
         trackingStartedAt: trackingRows[0]?.trackingStartedAt || null,
         pageTrackingStartedAt: pageViewRows[0]?.trackingStartedAt || null
       },
