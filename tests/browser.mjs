@@ -15,6 +15,7 @@ try {
     page.on("pageerror", error => errors.push(error.message));
     let session = { user: null };
     const writes = [];
+    const reads = [];
     let recovered;
     const cloud = { id: "cloud", title: "Study", chapters: {1: {title: "Introduction", content: "Original"}}, references: [], supervisorNotes: [], frontMatter: {} };
     await page.route("**/*", route => {
@@ -33,7 +34,9 @@ try {
           }
           return route.fulfill({status: 503, json: {error: "Offline"}});
         }
-        return route.fulfill({json: {projects: recovered ? [recovered, cloud] : [cloud], project: recovered || cloud, revision: "v1"}});
+        reads.push(new URL(request.url()).search);
+        const project = recovered || cloud;
+        return route.fulfill({json: {projects: [{id: project.id, title: project.title}], latest: {project, revision: "v1"}}});
       }
       if (pathname === "/") return route.fulfill({contentType: "text/html", body: html});
       if (pathname.startsWith("/_next/static/")) return route.fulfill({path: ".next/" + pathname.slice(7)});
@@ -41,6 +44,7 @@ try {
     });
     await page.goto("http://localhost:3000/");
     await page.waitForLoadState("networkidle");
+    assert.equal(await page.evaluate(() => performance.getEntriesByType("resource").some(r => r.name.includes("fonts.googleapis.com"))), false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
     await page.getByRole("button", {name: "How to use ProjectPilot"}).click();
     const guide = page.locator("#how-it-works");
@@ -49,6 +53,11 @@ try {
     const dialog = page.getByRole("dialog");
     await dialog.waitFor();
     assert.ok(await dialog.evaluate(el => el.contains(document.activeElement)));
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    await page.locator(".account-menu-trigger").click();
+    await page.getByRole("menuitem", {name: /sign in/i}).click();
+    await dialog.locator('input[type="password"]').waitFor();
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "detached" });
     await page.getByRole("button", {name: "Student Dashboard", exact: true}).last().click();
@@ -70,6 +79,7 @@ try {
       await page.waitForLoadState("networkidle");
       assert.match(prompts[0] || "", /Import the guest project/);
       assert.equal(writes.length, 0);
+      assert.deepEqual(reads, ["?include=latest"]);
       await page.getByRole("button", {name: "Chapter Studio", exact: true}).last().click();
       const editor = page.locator(".editor-textarea");
       await editor.waitFor();

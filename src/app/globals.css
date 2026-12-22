@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
-
 :root {
   --navy-950: #040814;
   --navy-900: #080f24;
@@ -40,7 +38,7 @@
   --shadow-lg: 0 20px 40px rgba(0, 0, 0, 0.6);
   --shadow-glow: 0 0 30px rgba(124, 58, 237, 0.3);
 
-  --font-main: 'Plus Jakarta Sans Variable', system-ui, -apple-system, sans-serif;
+  --font-main: var(--jakarta), system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono Variable', monospace;
 }
 

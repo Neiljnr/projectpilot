@@ -14,14 +14,14 @@ import dynamic from "next/dynamic";
 import Landing from "./Landing";
 const Dashboard = dynamic(() => import("./Dashboard"));
 const Studio = dynamic(() => import("./Studio"));
-const ProjectSetup = dynamic(() => import("./ProjectSetup"));
+import ProjectSetup from "./ProjectSetup";
 const VisualStudio = dynamic(() => import("./VisualStudio"));
 const TableEditor = dynamic(() => import("./TableEditor"));
 const DiagramEditor = dynamic(() => import("./DiagramEditor"));
 const ApiKeys = dynamic(() => import("./ApiKeys"));
 const ExportOptions = dynamic(() => import("./ExportOptions"));
 const Profile = dynamic(() => import("./Profile"));
-const Account = dynamic(() => import("./Account"));
+import Account from "./Account";
 
 const EMPTY_PROJECT = {
   id: "",
@@ -331,10 +331,12 @@ export default function Home() {
     applyLoadedProject(EMPTY_PROJECT);
     setAccountUser(user);
     setAccountReady(false);
+    let latest;
     const fetchProjects = async () => {
-      const response = await fetch("/api/projects");
+      const response = await fetch("/api/projects?include=latest");
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not load your saved projects.");
+      latest = result.latest;
       return result.projects || [];
     };
 
@@ -370,6 +372,12 @@ export default function Home() {
 
     if (!projectToOpen) {
       applyLoadedProject(EMPTY_PROJECT);
+      setAccountReady(true);
+      return user;
+    }
+
+    if (latest?.project?.id === projectToOpen.id && latest.revision) {
+      applyLoadedProject(latest.project, latest.revision);
       setAccountReady(true);
       return user;
     }

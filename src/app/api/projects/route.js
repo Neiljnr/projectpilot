@@ -31,20 +31,29 @@ export async function GET(request) {
       });
     }
 
-    const projects = await sql`
+    const includeLatest = new URL(request.url).searchParams.get("include") === "latest";
+    const rows = await sql`
       SELECT
         project_id AS id,
         project->>'title' AS title,
         project->>'department' AS department,
         project->>'institution' AS institution,
         updated_at AS "updatedAt",
-        completed_at AS "completedAt"
+        completed_at AS "completedAt",
+        updated_at::text AS revision,
+        CASE WHEN ${includeLatest}::boolean
+          AND row_number() OVER (ORDER BY updated_at DESC, project_id) = 1
+          THEN project END AS draft
       FROM projectpilot_projects
       WHERE user_id = ${account.userId}
-      ORDER BY updated_at DESC
+      ORDER BY updated_at DESC, project_id
     `;
 
-    return Response.json({ projects });
+    const projects = rows.map(({ draft, revision, ...summary }) => summary);
+    const latest = rows[0]?.draft
+      ? { project: rows[0].draft, revision: rows[0].revision }
+      : undefined;
+    return Response.json({ projects, latest });
   } catch (error) {
     console.error("Could not load the cloud project:", error);
     const message = process.env.DATABASE_URL
