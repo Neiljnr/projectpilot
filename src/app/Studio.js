@@ -1151,10 +1151,10 @@ export default function Studio({
                 </div>
               </div>
               
-              <div className="pipeline-footer-info">
+              {keysStatus && <div className="pipeline-footer-info">
                 <span>Engine: <code>{keysStatus?.model || "gemini-3.5-flash"}</code></span>
                 <span>Failover Pool: <strong>{keysStatus?.totalKeys || 3} Keys Active</strong></span>
-              </div>
+              </div>}
             </div>
           ) : aiFeedback ? (
             <div style={{ fontSize: "0.85rem", color: "#e2e8f0", lineHeight: "1.6", whiteSpace: "pre-line" }}>

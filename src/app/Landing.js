@@ -49,12 +49,12 @@ export default function Landing({
             </button>
             <button
               className="btn btn-secondary btn-lg"
-              onClick={() => navigateToLandingSection("features")}
+              onClick={() => navigateToLandingSection("how-it-works")}
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                <path d="M12 4v16m-7-7 7 7 7-7" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-              <span>Explore the platform</span>
+              <span>How to use ProjectPilot</span>
             </button>
           </div>
 
@@ -242,45 +242,31 @@ export default function Landing({
       <section className="how-section" id="how-it-works">
         <div className="container">
           <div className="section-header">
-            <div className="badge badge-cyan">Structured 4-Step Process</div>
-            <h2 className="section-title">How ProjectPilot Works</h2>
+            <div className="badge badge-cyan">Quick start</div>
+            <h2 className="section-title">How to use ProjectPilot</h2>
             <p className="section-subtitle">
-              We turn an intimidating, multi-month research hurdle into a transparent step-by-step progression.
+              For a new project, have your department guideline and at least one source ready. A proposal or research paper works.
             </p>
           </div>
 
           <div className="steps-grid">
-            <div className="step-card">
-              <div className="step-number">01</div>
-              <h4 className="step-title">Setup & Topic Ideation</h4>
-              <p className="step-desc">
-                Provide your university, department, degree level, and research interest. Review draft topic suggestions, objectives, and research questions with your supervisor.
-              </p>
-            </div>
-
-            <div className="step-card">
-              <div className="step-number">02</div>
-              <h4 className="step-title">Generate Department Outline</h4>
-              <p className="step-desc">
-                Upload your department guideline to extract a draft outline, then review it against the approved structure. ProjectPilot also prepares editable front matter.
-              </p>
-            </div>
-
-            <div className="step-card">
-              <div className="step-number">03</div>
-              <h4 className="step-title">Chapter-by-Chapter Drafting</h4>
-              <p className="step-desc">
-                Draft chapters from your project details and supplied sources. Add and check scholarly references before using them in your manuscript.
-              </p>
-            </div>
-
-            <div className="step-card">
-              <div className="step-number">04</div>
-              <h4 className="step-title">Supervisor Review & Export</h4>
-              <p className="step-desc">
-                Log supervisor corrections, complete the cross-chapter review checklist, and export a formatted Word or PDF draft for supervisor review.
-              </p>
-            </div>
+            {[
+              ["Start a project", "Use the account icon to sign in or create an account for AI help and cloud saving. Then select Start a project."],
+              ["Enter your topic", "Fill in your student and school details. Type your topic or ask for suggestions if you need ideas."],
+              ["Upload your files", "Add your department guideline and at least one source. Select Launch Chapter Workspace."],
+              ["Write and export", "Open Chapter 1 and draft one chapter at a time. Check the facts and citations, then export to Word or PDF for your supervisor."]
+            ].map(([title, text], index) => (
+              <div className="step-card" key={title}>
+                <div className="step-number">0{index + 1}</div>
+                <h3 className="step-title">{title}</h3>
+                <p className="step-desc">{text}</p>
+              </div>
+            ))}
+          </div>
+          <div style={{ textAlign: "center", marginTop: "2rem" }}>
+            <button className="btn btn-primary" onClick={() => setIsNewProjectModalOpen(true)}>
+              Start a project
+            </button>
           </div>
         </div>
       </section>

@@ -545,6 +545,19 @@ export default function Home() {
     started.current = true;
     setMounted(true);
     fetch("/api/page-view?path=%2F", { method: "POST", keepalive: true }).catch(() => {});
+    loadAccountProject().catch((error) => {
+      if (!writer.current) restoreGuest();
+      setProjectsError(error.message || "Could not load your saved projects.");
+      setSaveStatus(error.message || "Could not connect to your account.");
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!accountUser?.isAdmin) {
+      setIsKeyModalOpen(false);
+      setCustomApiKey("");
+      return;
+    }
     // Query API key pool status
     fetch("/api/api-status")
       .then((res) => res.json())
@@ -557,13 +570,7 @@ export default function Home() {
       const storedKey = localStorage.getItem("projectpilot_custom_api_key");
       if (storedKey) setCustomApiKey(storedKey);
     } catch {}
-
-    loadAccountProject().catch((error) => {
-      if (!writer.current) restoreGuest();
-      setProjectsError(error.message || "Could not load your saved projects.");
-      setSaveStatus(error.message || "Could not connect to your account.");
-    });
-  }, []);
+  }, [accountUser?.id, accountUser?.isAdmin]);
 
   useEffect(() => {
     if (!mounted || !project.id) return;
@@ -891,7 +898,7 @@ export default function Home() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(customApiKey ? { "x-gemini-api-key": customApiKey } : {})
+          ...(accountUser?.isAdmin && customApiKey ? { "x-gemini-api-key": customApiKey } : {})
         },
         body: JSON.stringify({
           kind: visualKind,
@@ -1321,7 +1328,7 @@ export default function Home() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(customApiKey ? { "x-gemini-api-key": customApiKey } : {})
+          ...(accountUser?.isAdmin && customApiKey ? { "x-gemini-api-key": customApiKey } : {})
         },
         body: JSON.stringify({
           mode: actionType,
@@ -1516,7 +1523,7 @@ export default function Home() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(customApiKey ? { "x-gemini-api-key": customApiKey } : {})
+          ...(accountUser?.isAdmin && customApiKey ? { "x-gemini-api-key": customApiKey } : {})
         },
         body: JSON.stringify({
           guideline: projectContext.guideline,
@@ -1638,7 +1645,7 @@ export default function Home() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(customApiKey ? { "x-gemini-api-key": customApiKey } : {})
+          ...(accountUser?.isAdmin && customApiKey ? { "x-gemini-api-key": customApiKey } : {})
         },
         body: JSON.stringify({
           prompt: visual.imagePrompt,
@@ -1677,7 +1684,7 @@ export default function Home() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(customApiKey ? { "x-gemini-api-key": customApiKey } : {})
+          ...(accountUser?.isAdmin && customApiKey ? { "x-gemini-api-key": customApiKey } : {})
         },
         body: JSON.stringify({
           project: { title: project.title, projectType: project.projectType },
@@ -1862,7 +1869,7 @@ export default function Home() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(customApiKey ? { "x-gemini-api-key": customApiKey } : {})
+          ...(accountUser?.isAdmin && customApiKey ? { "x-gemini-api-key": customApiKey } : {})
         },
         body: JSON.stringify({
           consent: topicConsent,
@@ -2115,6 +2122,7 @@ export default function Home() {
           </nav>
 
           <div className="nav-actions">
+            {accountUser?.isAdmin && (
             <button
               className="btn btn-secondary btn-sm nav-key-status"
               onClick={() => setIsKeyModalOpen(true)}
@@ -2136,6 +2144,7 @@ export default function Home() {
                 Auto-Failover
               </span>
             </button>
+            )}
             <button
               className="btn btn-primary btn-sm nav-new-project"
               onClick={() => setIsNewProjectModalOpen(true)}
@@ -2356,7 +2365,7 @@ export default function Home() {
           removeReference={removeReference}
           setAllowAiProcessing={setAllowAiProcessing}
           elapsedSeconds={elapsedSeconds}
-          keysStatus={keysStatus}
+          keysStatus={accountUser?.isAdmin ? keysStatus : null}
           aiFeedback={aiFeedback}
           applySupervisorDraft={applySupervisorDraft}
           setAiFeedback={setAiFeedback}
@@ -2506,7 +2515,7 @@ export default function Home() {
       {/* ========================================================
           MODAL 4: GEMINI API KEY FAILOVER POOL MANAGER
          ======================================================== */}
-      {isKeyModalOpen && (
+      {accountUser?.isAdmin && isKeyModalOpen && (
         <ApiKeys
           setIsKeyModalOpen={setIsKeyModalOpen}
           keysStatus={keysStatus}

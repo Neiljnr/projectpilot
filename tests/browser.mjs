@@ -11,6 +11,7 @@ try {
     const page = await browser.newPage({ viewport: {width, height: 844} });
     page.setDefaultTimeout(6000);
     const errors = [];
+    const statusCalls = [];
     page.on("pageerror", error => errors.push(error.message));
     let session = { user: null };
     const writes = [];
@@ -19,6 +20,7 @@ try {
     await page.route("**/*", route => {
       const request = route.request();
       const {pathname} = new URL(request.url());
+      if (pathname === "/api/api-status") statusCalls.push(pathname);
       if (request.method() === "POST" && pathname === "/") {
         return route.fulfill({contentType: "text/x-component", body: '0:{"a":"$@1","f":"","b":"mock"}\n1:' + JSON.stringify(session) + '\n'});
       }
@@ -40,7 +42,10 @@ try {
     await page.goto("http://localhost:3000/");
     await page.waitForLoadState("networkidle");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
-    await page.getByRole("button", {name: "Topic Generator", exact: true}).last().click();
+    await page.getByRole("button", {name: "How to use ProjectPilot"}).click();
+    const guide = page.locator("#how-it-works");
+    assert.equal(await guide.locator(".step-card").count(), 4);
+    await guide.getByRole("button", {name: "Start a project"}).click();
     const dialog = page.getByRole("dialog");
     await dialog.waitFor();
     assert.ok(await dialog.evaluate(el => el.contains(document.activeElement)));
@@ -87,6 +92,8 @@ try {
       assert.equal(recovered.chapters[1].content, "Changed");
       assert.equal(await page.evaluate(() => sessionStorage.getItem("projectpilot_pending_student")), null);
     }
+    assert.equal(await page.locator(".nav-key-status").count(), 0);
+    assert.deepEqual(statusCalls, []);
     assert.deepEqual(errors, []);
     console.log("Passed at", width, "px");
     await page.close();
