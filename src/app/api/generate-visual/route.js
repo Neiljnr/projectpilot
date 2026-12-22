@@ -1,3 +1,4 @@
+import { measure } from "../../../lib/measure";
 import { GEMINI_TEXT_MODEL, executeWithKeyRotation } from "../../../lib/gemini";
 import { getSignedInUser } from "../../../lib/auth/server";
 import { sanitizeOrConvertMermaid } from "../../../lib/diagram-utils";
@@ -12,7 +13,7 @@ function boundedText(value, maxLength) {
   return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
 }
 
-export async function POST(request) {
+async function handlePOST(request) {
   const account = await getSignedInUser();
   if (account.error) return Response.json({ error: account.error }, { status: account.status });
 
@@ -176,3 +177,5 @@ export async function POST(request) {
     );
   }
 }
+
+export const POST = measure("generate-visual POST", handlePOST);

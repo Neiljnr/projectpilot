@@ -430,3 +430,11 @@
     font-size: 0.68rem;
   }
 }
+
+.beta { padding: 18px; min-width:0; overflow-wrap:anywhere; }
+.beta h3 { margin:14px 0; }
+.beta p { color:var(--text-secondary); margin:12px 0; line-height:1.55; white-space:pre-wrap; }
+.beta details { border:1px solid #343e61; border-radius:12px; margin:14px 0; padding:14px; }
+.beta summary { cursor:pointer; color:#c7d2fe; font-weight:600; }
+.beta a { color:#93c5fd; text-decoration:underline; }
+.result { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:10px 0; border-top:1px solid #343e61; }

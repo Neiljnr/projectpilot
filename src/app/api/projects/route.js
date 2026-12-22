@@ -1,10 +1,11 @@
+import { measure } from "../../../lib/measure";
 import { getSignedInUser } from "../../../lib/auth/server";
 import { getDatabase } from "../../../lib/database";
 import { recordProjectActivity } from "../../../lib/activity";
 
 const MAX_PROJECT_BYTES = 5 * 1024 * 1024;
 
-export async function GET(request) {
+async function handleGET(request) {
   try {
     const account = await getSignedInUser();
     if (account.error) return Response.json({ error: account.error }, { status: account.status });
@@ -63,7 +64,7 @@ export async function GET(request) {
   }
 }
 
-export async function PUT(request) {
+async function handlePUT(request) {
   try {
     const account = await getSignedInUser();
     if (account.error) return Response.json({ error: account.error }, { status: account.status });
@@ -141,7 +142,7 @@ export async function PUT(request) {
   }
 }
 
-export async function PATCH(request) {
+async function handlePATCH(request) {
   try {
     const account = await getSignedInUser();
     if (account.error) return Response.json({ error: account.error }, { status: account.status });
@@ -185,3 +186,7 @@ export async function PATCH(request) {
     return Response.json({ error: message }, { status: 503 });
   }
 }
+
+export const GET = measure("projects GET", handleGET);
+export const PUT = measure("projects PUT", handlePUT);
+export const PATCH = measure("projects PATCH", handlePATCH);

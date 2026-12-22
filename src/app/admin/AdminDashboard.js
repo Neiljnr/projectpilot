@@ -45,6 +45,8 @@ function activityLabel(activity) {
   return "Platform activity";
 }
 
+import BetaReports from "./BetaReports";
+
 export default function AdminDashboard() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -123,6 +125,7 @@ export default function AdminDashboard() {
           <Metric label="Estimated provider cost" value={summary ? formatEstimate(summary.estimatedCostUsd) : "—"} detail={`${formatEstimate(summary?.platformCostUsd)} platform keys · ${formatEstimate(summary?.studentKeyCostUsd)} student keys`} />
         </section>
 
+        {data && <BetaReports refresh={data} />}
         {summary?.unpricedRequests > 0 && (
           <p className={styles.unpricedNote}>
             {summary.unpricedRequests} successful AI request{summary.unpricedRequests === 1 ? "" : "s"} had no supported usage-based price estimate.

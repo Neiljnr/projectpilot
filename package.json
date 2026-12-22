@@ -6,8 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --test tests/save.test.mjs",
-    "test:browser": "node tests/browser.mjs"
+    "test": "node --test tests/save.test.mjs tests/beta.test.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "test:access": "node tests/beta-access.mjs"
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
@@ -21,7 +22,8 @@
     "next": "16.5.1",
     "pdf-parse": "^2.4.5",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "sharp": "^0.35.6"
   },
   "overrides": {
     "@better-auth/core": "1.7.14",

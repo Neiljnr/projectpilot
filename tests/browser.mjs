@@ -16,12 +16,27 @@ try {
     let session = { user: null };
     const writes = [];
     const reads = [];
+    const checklist = {};
+    let reports = 0;
     let recovered;
     const cloud = { id: "cloud", title: "Study", chapters: {1: {title: "Introduction", content: "Original"}}, references: [], supervisorNotes: [], frontMatter: {} };
     await page.route("**/*", route => {
       const request = route.request();
       const {pathname} = new URL(request.url());
       if (pathname === "/api/api-status") statusCalls.push(pathname);
+      if (pathname === "/api/beta/feedback") {
+        reports++;
+        return reports === 1
+          ? route.fulfill({status:503,json:{error:"Please retry"}})
+          : route.fulfill({status:201,json:{saved:true}});
+      }
+      if (pathname === "/api/beta/checklist") {
+        if (request.method() === "PATCH") {
+          const {task,state} = request.postDataJSON();
+          checklist[task] = state;
+        }
+        return route.fulfill({json:checklist});
+      }
       if (request.method() === "POST" && pathname === "/") {
         return route.fulfill({contentType: "text/x-component", body: '0:{"a":"$@1","f":"","b":"mock"}\n1:' + JSON.stringify(session) + '\n'});
       }
@@ -46,6 +61,27 @@ try {
     await page.waitForLoadState("networkidle");
     assert.equal(await page.evaluate(() => performance.getEntriesByType("resource").some(r => r.name.includes("fonts.googleapis.com"))), false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    const beta = page.getByRole("button",{name:"Feedback and testing checklist"});
+    const checks = page.getByRole("button",{name:"Testing checklist",exact:true});
+    const loginCheck = page.getByLabel("Sign out and back in");
+    await beta.click();
+    await page.locator('select[name="feature"]').selectOption("Account");
+    await page.locator('select[name="rating"]').selectOption("4");
+    await page.locator('textarea[name="message"]').fill("Testing sign in");
+    const send = page.getByRole("button",{name:"Send feedback"});
+    await send.click();
+    await page.getByText("Please retry").waitFor();
+    assert.equal(await page.locator('textarea[name="message"]').inputValue(),"Testing sign in");
+    await send.click();
+    await page.getByText("Your feedback reached the team.").waitFor();
+    await checks.click();
+    await loginCheck.selectOption("Passed");
+    await page.keyboard.press("Escape");
+    await beta.click();
+    await checks.click();
+    assert.equal(await loginCheck.inputValue(),"Passed");
+    assert.deepEqual(checklist,{});
+    await page.keyboard.press("Escape");
     await page.getByRole("button", {name: "How to use ProjectPilot"}).click();
     const guide = page.locator("#how-it-works");
     assert.equal(await guide.locator(".step-card").count(), 4);
@@ -80,6 +116,13 @@ try {
       assert.match(prompts[0] || "", /Import the guest project/);
       assert.equal(writes.length, 0);
       assert.deepEqual(reads, ["?include=latest"]);
+      await beta.click();
+      await checks.click();
+      assert.equal(await loginCheck.inputValue(),"Untested");
+      await loginCheck.selectOption("Failed");
+      await page.getByText(/1 of 23 tested/).waitFor();
+      assert.equal(checklist.login,"Failed");
+      await page.keyboard.press("Escape");
       await page.getByRole("button", {name: "Chapter Studio", exact: true}).last().click();
       const editor = page.locator(".editor-textarea");
       await editor.waitFor();

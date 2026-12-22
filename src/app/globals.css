@@ -2247,3 +2247,15 @@ body:has(dialog[open]) { overflow: hidden; }
 .academic-guide section { margin-block: 2rem; }
 .academic-guide p { color: var(--text-secondary); }
 .academic-guide > a:first-child { color: #a5b4fc; font-weight: 800; }
+
+.beta-trigger { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:9px 12px; min-height:40px; color:#c7d2fe; background:#171d38; font:inherit; font-size:.84rem; font-weight:700; border:1px solid #3c4566; border-radius:12px; cursor:pointer; }
+.beta-trigger:hover { color:white; background:#303762; }
+@media(max-width:1450px) {
+  .nav-actions .beta-trigger { padding:0; flex:0 0 40px; }
+  .beta-trigger span { display:none; }
+}
+@media(max-width:440px) {
+  .nav-actions .nav-new-project { font-size:0; padding:0; width:38px; height:40px; }
+  .nav-new-project span { font-size:0; }
+  .nav-new-project span::before { content:"+"; font-size:22px; }
+}

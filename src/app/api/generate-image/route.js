@@ -1,10 +1,11 @@
+import { measure } from "../../../lib/measure";
 import { GEMINI_IMAGE_MODEL, executeWithKeyRotation } from "../../../lib/gemini";
 import { getSignedInUser } from "../../../lib/auth/server";
 import { recordAiRequest } from "../../../lib/activity";
 
 export const maxDuration = 120;
 
-export async function POST(request) {
+async function handlePOST(request) {
   const account = await getSignedInUser();
   if (account.error) return Response.json({ error: account.error }, { status: account.status });
 
@@ -53,3 +54,5 @@ export async function POST(request) {
     );
   }
 }
+
+export const POST = measure("generate-image POST", handlePOST);

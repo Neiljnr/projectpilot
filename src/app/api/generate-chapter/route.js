@@ -1,3 +1,4 @@
+import { measure } from "../../../lib/measure";
 import { countChapterWords } from "../../../lib/word-count";
 import { GEMINI_TEXT_MODEL, executeWithKeyRotation } from "../../../lib/gemini";
 import { getSignedInUser } from "../../../lib/auth/server";
@@ -82,7 +83,7 @@ function cleanAndParseJson(text) {
   }
 }
 
-export async function POST(request) {
+async function handlePOST(request) {
   try {
     const account = await getSignedInUser();
     if (account.error) return Response.json({ error: account.error }, { status: account.status });
@@ -556,3 +557,5 @@ ACADEMIC TABLES:
     );
   }
 }
+
+export const POST = measure("generate-chapter POST", handlePOST);

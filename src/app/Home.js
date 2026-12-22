@@ -12,6 +12,7 @@ import { getAccountSession, registerAccount, signInAccount, signOutAccount, upda
 
 import dynamic from "next/dynamic";
 import Landing from "./Landing";
+const Beta = dynamic(() => import("./Beta"));
 const Dashboard = dynamic(() => import("./Dashboard"));
 const Studio = dynamic(() => import("./Studio"));
 import ProjectSetup from "./ProjectSetup";
@@ -143,6 +144,7 @@ const CONSISTENCY_REVIEW_ITEMS = [
 
 export default function Home() {
   const [mounted, setMounted] = useState(false);
+  const [betaOpen, setBetaOpen] = useState(false);
   const [activeView, setActiveView] = useState("landing"); // 'landing' | 'dashboard' | 'studio'
   const [project, setProject] = useState(EMPTY_PROJECT);
   const [savedProjects, setSavedProjects] = useState([]);
@@ -2130,6 +2132,14 @@ export default function Home() {
           </nav>
 
           <div className="nav-actions">
+            <button type="button" className="beta-trigger" onClick={() => setBetaOpen(true)}
+              aria-label="Feedback and testing checklist" title="Feedback and testing checklist">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-6 4v-5a3 3 0 0 1-1-2V5a2 2 0 0 1 2-2Z"/>
+                <path d="M7 9h10M7 13h6"/>
+              </svg>
+              <span>Feedback</span>
+            </button>
             {accountUser?.isAdmin && (
             <button
               className="btn btn-secondary btn-sm nav-key-status"
@@ -2546,6 +2556,7 @@ export default function Home() {
         />
       )}
 
+      {betaOpen && <Beta user={accountUser} view={activeView} close={() => setBetaOpen(false)} />}
       {isProfileModalOpen && accountUser && (
         <Profile
           profileBusy={profileBusy}

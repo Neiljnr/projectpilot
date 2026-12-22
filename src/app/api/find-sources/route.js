@@ -1,3 +1,4 @@
+import { measure } from "../../../lib/measure";
 import { getSignedInUser } from "../../../lib/auth/server";
 
 export const maxDuration = 120;
@@ -11,7 +12,7 @@ function rebuildAbstract(index) {
   return words.filter(Boolean).join(" ").slice(0, 1500);
 }
 
-export async function GET(request) {
+async function handleGET(request) {
   const account = await getSignedInUser();
   if (account.error) return Response.json({ error: account.error }, { status: account.status });
   const query = new URL(request.url).searchParams.get("q")?.trim();
@@ -47,3 +48,5 @@ export async function GET(request) {
     return Response.json({ error: "Could not reach the scholarly index. Check your connection and try again." }, { status: 502 });
   }
 }
+
+export const GET = measure("find-sources GET", handleGET);

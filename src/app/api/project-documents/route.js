@@ -1,3 +1,4 @@
+import { measure } from "../../../lib/measure";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -104,7 +105,7 @@ async function extractSingleDocument(file, role) {
   return { name: file.name, content: shortened };
 }
 
-export async function POST(request) {
+async function handlePOST(request) {
   try {
     const account = await getSignedInUser();
     if (account.error) return Response.json({ error: account.error }, { status: account.status });
@@ -205,3 +206,5 @@ export async function POST(request) {
     );
   }
 }
+
+export const POST = measure("project-documents POST", handlePOST);
