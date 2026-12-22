@@ -1,6 +1,12 @@
+import "@fontsource-variable/plus-jakarta-sans";
+import "@fontsource-variable/jetbrains-mono";
+import { siteUrl } from "../lib/site";
 import "./globals.css";
 
 export const metadata = {
+  metadataBase: new URL(siteUrl),
+  openGraph: { type: "website", siteName: "ProjectPilot", title: "ProjectPilot | Final-year project workspace", description: "Plan your research, draft chapters from your sources and export your manuscript." },
+  twitter: { card: "summary", title: "ProjectPilot", description: "A final-year project workspace for Nigerian students." },
   title: "ProjectPilot — AI-Powered Final-Year Project Writing Platform",
   description: "Create source-grounded final-year project chapter drafts from your department guideline and project documents, with a 600-word minimum and reviewed project visuals.",
   keywords: [
@@ -23,14 +29,6 @@ export const viewport = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
-          rel="stylesheet"
-        />
-      </head>
       <body suppressHydrationWarning>{children}</body>
     </html>
   );

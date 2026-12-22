@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { chromium } from "playwright-core";
+
+const html = readFileSync(".next/server/app/index.html", "utf8");
+assert.match(html, /<h1.*project draft/);
+assert.doesNotMatch(html, /fonts.googleapis.com/);
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+try {
+  for (const width of [390, 1440]) {
+    const page = await browser.newPage({ viewport: {width, height: 844} });
+    page.setDefaultTimeout(6000);
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    let session = { user: null };
+    const writes = [];
+    let recovered;
+    const cloud = { id: "cloud", title: "Study", chapters: {1: {title: "Introduction", content: "Original"}}, references: [], supervisorNotes: [], frontMatter: {} };
+    await page.route("**/*", route => {
+      const request = route.request();
+      const {pathname} = new URL(request.url());
+      if (request.method() === "POST" && pathname === "/") {
+        return route.fulfill({contentType: "text/x-component", body: '0:{"a":"$@1","f":"","b":"mock"}\n1:' + JSON.stringify(session) + '\n'});
+      }
+      if (pathname === "/api/projects") {
+        if (request.method() === "PUT") {
+          writes.push(request.postDataJSON());
+          if (writes.at(-1).revision === null) {
+            recovered = writes.at(-1).project;
+            return route.fulfill({json: {revision: "new"}});
+          }
+          return route.fulfill({status: 503, json: {error: "Offline"}});
+        }
+        return route.fulfill({json: {projects: recovered ? [recovered, cloud] : [cloud], project: recovered || cloud, revision: "v1"}});
+      }
+      if (pathname === "/") return route.fulfill({contentType: "text/html", body: html});
+      if (pathname.startsWith("/_next/static/")) return route.fulfill({path: ".next/" + pathname.slice(7)});
+      return route.fulfill({json: {}});
+    });
+    await page.goto("http://localhost:3000/");
+    await page.waitForLoadState("networkidle");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    await page.getByRole("button", {name: "Topic Generator", exact: true}).last().click();
+    const dialog = page.getByRole("dialog");
+    await dialog.waitFor();
+    assert.ok(await dialog.evaluate(el => el.contains(document.activeElement)));
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    await page.getByRole("button", {name: "Student Dashboard", exact: true}).last().click();
+    await page.locator(".dashboard-wrapper").waitFor();
+    await page.locator(".logo-brand").first().click();
+    await page.getByRole("button", {name: "Chapter Studio", exact: true}).last().click();
+    await page.getByRole("heading", {name: "Chapter Studio"}).waitFor();
+    assert.equal(await page.locator(".editor-textarea").count(), 0);
+    if (width === 1440) {
+      session = {user: {id: "student", name: "Test"}};
+      await page.evaluate(() => localStorage.setItem("projectpilot_project", JSON.stringify({id: "guest", title: "Guest draft", chapters: {}, references: []})));
+      const prompts = [];
+      page.on("dialog", async dialog => {
+        prompts.push(dialog.message());
+        if (/Sign out anyway|Recover unsaved/.test(dialog.message())) await dialog.accept();
+        else await dialog.dismiss();
+      });
+      await page.reload();
+      await page.waitForLoadState("networkidle");
+      assert.match(prompts[0] || "", /Import the guest project/);
+      assert.equal(writes.length, 0);
+      await page.getByRole("button", {name: "Chapter Studio", exact: true}).last().click();
+      const editor = page.locator(".editor-textarea");
+      await editor.waitFor();
+      assert.equal(await editor.inputValue(), "Original");
+      await editor.fill("Changed");
+      await page.getByText(/Cloud save failed/).first().waitFor();
+      assert.equal(writes[0].revision, "v1");
+      assert.equal(writes[0].project.id, "cloud");
+      assert.match(await page.evaluate(() => sessionStorage.getItem("projectpilot_pending_student")), /Changed/);
+      session = {user: null};
+      await page.locator(".account-menu-trigger").click();
+      await page.getByRole("menuitem", {name: /sign out/i}).click();
+      await page.getByLabel("Open account menu").waitFor();
+      assert.match(prompts.at(-1), /Sign out anyway/);
+      assert.match(await page.evaluate(() => localStorage.getItem("projectpilot_project")), /Guest draft/);
+      session = {user: {id: "student", name: "Test"}};
+      await page.reload();
+      await page.waitForLoadState("networkidle");
+      assert.notEqual(recovered.id, cloud.id);
+      assert.equal(recovered.chapters[1].content, "Changed");
+      assert.equal(await page.evaluate(() => sessionStorage.getItem("projectpilot_pending_student")), null);
+    }
+    assert.deepEqual(errors, []);
+    console.log("Passed at", width, "px");
+    await page.close();
+  }
+} finally {
+  await browser.close();
+}

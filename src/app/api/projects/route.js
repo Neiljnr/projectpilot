@@ -17,7 +17,7 @@ export async function GET(request) {
       }
 
       const rows = await sql`
-        SELECT project, updated_at, completed_at
+        SELECT project, updated_at::text AS revision, updated_at, completed_at
         FROM projectpilot_projects
         WHERE user_id = ${account.userId} AND project_id = ${projectId}
         LIMIT 1
@@ -25,6 +25,7 @@ export async function GET(request) {
       if (!rows[0]) return Response.json({ error: "Project not found." }, { status: 404 });
       return Response.json({
         project: rows[0].project,
+        revision: rows[0].revision,
         updatedAt: rows[0].updated_at,
         completedAt: rows[0].completed_at
       });
@@ -83,6 +84,10 @@ export async function PUT(request) {
       return Response.json({ error: "The project data is incomplete or invalid." }, { status: 400 });
     }
 
+    if (body.owner !== account.userId) {
+      return Response.json({ error: "Account changed. Reload before saving." }, { status: 409 });
+    }
+    const revision = typeof body.revision === "string" ? body.revision : null;
     const serialized = JSON.stringify(project);
     if (Buffer.byteLength(serialized, "utf8") > MAX_PROJECT_BYTES) {
       return Response.json({ error: "This project is too large to save (5 MB maximum)." }, { status: 413 });
@@ -93,10 +98,17 @@ export async function PUT(request) {
       INSERT INTO projectpilot_projects (user_id, project_id, project, updated_at)
       VALUES (${account.userId}, ${project.id}, ${serialized}::jsonb, now())
       ON CONFLICT (user_id, project_id)
-      DO UPDATE SET project = EXCLUDED.project, updated_at = now()
-      RETURNING updated_at, completed_at, (xmax = 0) AS created
+      DO UPDATE SET project = EXCLUDED.project,
+        updated_at = GREATEST(clock_timestamp(), projectpilot_projects.updated_at + interval '1 microsecond')
+      WHERE projectpilot_projects.updated_at::text = ${revision}
+      RETURNING updated_at::text AS revision, updated_at, completed_at, (xmax = 0) AS created
     `;
 
+    if (!rows.length) {
+      return Response.json({
+        error: "Another save changed this project. Reload to recover your edits as a separate project."
+      }, { status: 409 });
+    }
     if (rows[0].created) {
       await recordProjectActivity({
         userId: account.userId,
@@ -107,6 +119,7 @@ export async function PUT(request) {
 
     return Response.json({
       saved: true,
+      revision: rows[0].revision,
       updatedAt: rows[0].updated_at,
       completedAt: rows[0].completed_at
     });

@@ -40,8 +40,8 @@
   --shadow-lg: 0 20px 40px rgba(0, 0, 0, 0.6);
   --shadow-glow: 0 0 30px rgba(124, 58, 237, 0.3);
 
-  --font-main: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  --font-main: 'Plus Jakarta Sans Variable', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', monospace;
 }
 
 * {
@@ -2228,3 +2228,24 @@ body {
   .studio-flowchart-body { padding: 10px; }
 }
 
+
+dialog.modal-overlay {
+  margin: 0;
+  border: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  color: inherit;
+}
+dialog.modal-overlay:not([open]) { display: none; }
+dialog.modal-overlay::backdrop { background: transparent; }
+dialog.modal-overlay .modal-card { max-height: 100%; overflow-y: auto; }
+body:has(dialog[open]) { overflow: hidden; }
+:focus-visible { outline: 3px solid #7dd3fc; outline-offset: 3px; }
+
+.academic-guide { max-width: 760px; padding-block: 4rem; line-height: 1.75; }
+.academic-guide h1 { margin: 2rem 0 1rem; line-height: 1.2; }
+.academic-guide section { margin-block: 2rem; }
+.academic-guide p { color: var(--text-secondary); }
+.academic-guide > a:first-child { color: #a5b4fc; font-weight: 800; }
