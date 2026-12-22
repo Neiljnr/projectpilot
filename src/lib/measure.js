@@ -12,21 +12,25 @@ export function measure(feature, handler) {
       return response;
     } finally {
       const ms = Math.round(performance.now() - start);
-      after(async () => {
-        try {
-          await getDatabase()`
-            INSERT INTO projectpilot_request_stats AS stats
-              (bucket, feature, status, requests, total_ms, max_ms)
-            VALUES (date_trunc('hour', now()), ${feature}, ${status}, 1, ${ms}, ${ms})
-            ON CONFLICT (bucket, feature, status) DO UPDATE SET
-              requests = stats.requests + 1,
-              total_ms = stats.total_ms + excluded.total_ms,
-              max_ms = greatest(stats.max_ms, excluded.max_ms)
-          `;
-        } catch {
-          console.warn("Request statistics unavailable", feature);
-        }
-      });
+      recordMetric(feature,status,ms);
     }
   };
+}
+
+export function recordMetric(feature,status,ms) {
+  after(async () => {
+    try {
+      await getDatabase()`
+        INSERT INTO projectpilot_request_stats AS stats
+          (bucket, feature, status, requests, total_ms, max_ms)
+        VALUES (date_trunc('hour', now()), ${feature}, ${status}, 1, ${ms}, ${ms})
+        ON CONFLICT (bucket, feature, status) DO UPDATE SET
+          requests = stats.requests + 1,
+          total_ms = stats.total_ms + excluded.total_ms,
+          max_ms = greatest(stats.max_ms, excluded.max_ms)
+      `;
+    } catch {
+      console.warn("Request statistics unavailable", feature);
+    }
+  });
 }

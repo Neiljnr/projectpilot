@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Readiness from "./Readiness";
 import { tasks } from "../../lib/beta.mjs";
 import styles from "./admin.module.css";
 
@@ -23,11 +24,11 @@ export default function BetaReports({refresh}) {
     return () => controller.abort();
   }, [offset,refresh,revision]);
 
-  async function resolve(report) {
+  async function resolve(report, change = {resolved:!report.resolved}) {
     setBusy(true);
     try {
       const response = await fetch("/api/admin/beta?id=" + report.id, {
-        method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({resolved:!report.resolved})
+        method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(change)
       });
       if (!response.ok) throw new Error();
       setRevision(v => v+1);
@@ -48,11 +49,12 @@ export default function BetaReports({refresh}) {
       {error && <p role="alert" className={styles.error}>{error}</p>}
       {busy && <p role="status">Updating reports…</p>}
       {data && <div className={styles.beta}>
+        <Readiness data={data} />
         <h3>API performance · Last 7 days</h3>
         <p>{failed} unsuccessful generation requests. Times cover server processing. Errors include rejected requests and server failures. Token and cost totals above cover all time.</p>
         {data.stats.length ? <div className={styles.tableWrap}><table className={styles.userTable}>
           <thead><tr>{["Operation","Requests","Errors","Error codes","Average","Slowest"].map(h => <th key={h}>{h}</th>)}</tr></thead>
-          <tbody>{data.stats.map(s => <tr key={s.feature}><td>{s.feature}</td><td>{s.requests}</td><td>{s.errors}</td><td>{s.codes?.join(", ") || "—"}</td><td>{s.average} ms</td><td>{s.slowest} ms</td></tr>)}</tbody>
+          <tbody>{data.stats.filter(s => !s.feature.startsWith("LCP ") && !s.feature.endsWith(" preparation")).map(s => <tr key={s.feature}><td>{s.feature}</td><td>{s.requests}</td><td>{s.errors}</td><td>{s.codes?.join(", ") || "—"}</td><td>{s.average} ms</td><td>{s.slowest} ms</td></tr>)}</tbody>
         </table></div> : <p>No measured requests yet.</p>}
         <details><summary>Checklist results by task</summary>
           <p>Latest results from signed-in testers. Guest checklists stay on their devices.</p>
@@ -66,13 +68,14 @@ export default function BetaReports({refresh}) {
         {data.reports.map(report => {
           const d = report.details;
           return <details key={report.id}>
-            <summary>{report.resolved ? "Resolved" : "Open"} · {d.feature} · {report.rating}/5 · {new Date(report.created_at).toLocaleString()} — {d.message.slice(0,80)}</summary>
+            <summary>{d.critical && "Critical ? "}{report.resolved ? "Resolved" : "Open"} · {d.feature} · {report.rating}/5 · {new Date(report.created_at).toLocaleString()} — {d.message.slice(0,80)}</summary>
             <p>{[d.name,d.institution,d.department].filter(Boolean).join(" · ") || "No name supplied"}</p>
             <p>{[d.device,d.network,d.browser,d.view,d.version].filter(Boolean).join(" · ")}</p>
             <p>{d.message}</p>
             {d.steps && <p><strong>Steps</strong><br/>{d.steps}</p>}
             {d.suggestion && <p><strong>Suggestion</strong><br/>{d.suggestion}</p>}
             {report.attached && <p><a href={"/api/admin/beta?id="+report.id} target="_blank" rel="noreferrer">View screenshot</a></p>}
+            <button className={styles.refreshButton} disabled={busy} onClick={() => resolve(report,{critical:!d.critical})}>{d.critical ? "Clear critical flag" : "Mark critical"}</button>{" "}
             <button className={styles.refreshButton} disabled={busy} onClick={() => resolve(report)}>{report.resolved ? "Reopen" : "Mark resolved"}</button>
           </details>;
         })}

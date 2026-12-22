@@ -87,6 +87,9 @@ export default function Account({
             <p style={{ color: "var(--text-muted)", fontSize: "0.78rem", marginBottom: "14px" }}>
               Your project drafts and uploaded-document extracts are stored in your Neon account.
             </p>
+            {accountMode === "sign-in" && (
+              <p style={{marginBottom:14}}><a href="/forgot-password" style={{color:"#a5b4fc",textDecoration:"underline"}}>Forgot password?</a></p>
+            )}
             {accountError && (
               <p role="alert" style={{ color: "#fca5a5", fontSize: "0.88rem", marginBottom: "14px" }}>
                 {accountError}

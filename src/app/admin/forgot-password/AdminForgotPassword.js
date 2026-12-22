@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { requestAdminPasswordReset } from "../../actions/auth";
+import { requestAdminPasswordReset, requestStudentPasswordReset } from "../../actions/auth";
 import styles from "../admin.module.css";
 
-export default function AdminForgotPassword() {
+export default function AdminForgotPassword({ student = false }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [requested, setRequested] = useState(false);
@@ -15,7 +15,7 @@ export default function AdminForgotPassword() {
     setBusy(true);
 
     try {
-      const result = await requestAdminPasswordReset(new FormData(event.currentTarget));
+      const result = await (student ? requestStudentPasswordReset : requestAdminPasswordReset)(new FormData(event.currentTarget));
       if (result.error) {
         setError(result.error);
         return;
@@ -32,14 +32,14 @@ export default function AdminForgotPassword() {
   return (
     <main className={styles.accessPage}>
       <section className={styles.accessCard}>
-        <div className={styles.eyebrow}>PROJECTPILOT / ADMIN</div>
+        <div className={styles.eyebrow}>PROJECTPILOT / {student ? "STUDENT" : "ADMIN"}</div>
         <h1>Reset your password</h1>
-        <p>Enter your administrator email. If it is eligible, we will send a password reset link.</p>
+        <p>Enter the email address you used to create your account.</p>
 
         {error && <div className={styles.error} role="alert">{error}</div>}
         {requested ? (
           <div className={styles.success} role="status">
-            If the email is authorized, a reset link will arrive shortly. Check your inbox.
+            If the account is eligible, check your inbox and spam folder for the reset link.
           </div>
         ) : (
           <form className={styles.loginForm} onSubmit={handleSubmit}>
@@ -61,7 +61,7 @@ export default function AdminForgotPassword() {
           </form>
         )}
 
-        <a href="/admin/login">Return to admin sign in</a>
+        <a href={student ? "/?signin=1" : "/admin/login"}>Return to sign in</a>
       </section>
     </main>
   );

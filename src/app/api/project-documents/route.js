@@ -199,7 +199,7 @@ async function handlePOST(request) {
       previousChapters
     });
   } catch (error) {
-    console.error("Could not process project document upload:", error);
+    console.warn("Document upload rejected", error.status || 400);
     return Response.json(
       { error: error.message || "Could not extract text from the uploaded project documents." },
       { status: error.status || 400 }

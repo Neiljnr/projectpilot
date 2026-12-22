@@ -94,6 +94,7 @@ try {
     await page.locator(".account-menu-trigger").click();
     await page.getByRole("menuitem", {name: /sign in/i}).click();
     await dialog.locator('input[type="password"]').waitFor();
+    assert.equal(await dialog.getByText("Forgot password?").getAttribute("href"),"/forgot-password");
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "detached" });
     await page.getByRole("button", {name: "Student Dashboard", exact: true}).last().click();
@@ -120,14 +121,18 @@ try {
       await checks.click();
       assert.equal(await loginCheck.inputValue(),"Untested");
       await loginCheck.selectOption("Failed");
-      await page.getByText(/1 of 23 tested/).waitFor();
+      await page.getByText(/1 of 34 tested/).waitFor();
       assert.equal(checklist.login,"Failed");
       await page.keyboard.press("Escape");
       await page.getByRole("button", {name: "Chapter Studio", exact: true}).last().click();
       const editor = page.locator(".editor-textarea");
       await editor.waitFor();
       assert.equal(await editor.inputValue(), "Original");
+      await page.context().setOffline(true);
       await editor.fill("Changed");
+      await page.getByText(/Offline. Keep this tab/).waitFor();
+      assert.equal(writes.length,0);
+      await page.context().setOffline(false);
       await page.getByText(/Cloud save failed/).first().waitFor();
       assert.equal(writes[0].revision, "v1");
       assert.equal(writes[0].project.id, "cloud");

@@ -30,6 +30,6 @@ test("feedback rejects invalid ratings, categories, screens and blank text", () 
 });
 
 test("checklist covers all five chapters and file export", () => {
-  assert.equal(Object.keys(tasks).length,23);
+  assert.equal(Object.keys(tasks).length,34);
   for (const key of ["chapter1","chapter2","chapter3","chapter4","chapter5","word","pdf"]) assert.ok(tasks[key]);
 });

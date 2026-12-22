@@ -20,7 +20,8 @@ export function isHeadingLine(line) {
 export function parseBlocks(content = "") {
   const sanitized = sanitizeAcademicDraft(content);
   const normalized = sanitized.replace(/\r\n/g, "\n");
-  const rawBlocks = normalized.split(/\n{2,}/);
+  const rawBlocks = normalized.split(/(\x60{3}(?:mermaid)?[\s\S]*?\x60{3})/gi)
+    .flatMap((part,i) => i % 2 ? [part] : part.split(/\n{2,}/));
   const blocks = [];
 
   for (const block of rawBlocks) {
@@ -202,10 +203,27 @@ export function manuscriptFileName(project, maxChapter = null, options = {}) {
   return `${base}_Manuscript`;
 }
 
+async function figuresFor(project, options) {
+  const figures = new Map();
+  if (options.preliminaryOnly) return figures;
+  for (const chapter of orderedChapters(project, options.maxChapter)) {
+    for (const block of parseBlocks(chapter.content)) {
+      if (block.type !== "diagram" || figures.has(block.code)) continue;
+      try {
+        const {renderFigure} = await import("./figure-export.js");
+        figures.set(block.code, await renderFigure(block.code));
+      } catch {
+        throw new Error("Could not render " + block.caption + " in " + chapter.title + ". Check the diagram before exporting.");
+      }
+    }
+  }
+  return figures;
+}
+
 export async function buildDocxBlob(project, options = {}) {
   const preliminaryOnly = options.preliminaryOnly === true;
   const maxChapter = options.maxChapter || null;
-  const docx = await import("docx");
+  const [docx, figures] = await Promise.all([import("docx"), figuresFor(project, options)]);
   const {
     Document,
     Packer,
@@ -351,7 +369,10 @@ export async function buildDocxBlob(project, options = {}) {
           new Paragraph({
             alignment: AlignmentType.CENTER,
             spacing: { before: 240, after: 80, line },
-            children: [run(`[FIGURE: ${block.caption || "Project Diagram"}]`, { bold: true })]
+            children: [new docx.ImageRun({
+              type: "png", data: figures.get(block.code).png,
+              transformation: figures.get(block.code).size
+            })]
           })
         );
         if (block.caption) {
@@ -420,7 +441,8 @@ export async function buildDocxBlob(project, options = {}) {
 const escapeHtml = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
 
-export function buildPrintableHtml(project, options = {}) {
+export async function buildPrintableHtml(project, options = {}) {
+  const figures = await figuresFor(project, options);
   const preliminaryOnly = options.preliminaryOnly === true;
   const maxChapter = options.maxChapter || null;
   const { font, sizePt, spacing } = getFormatting(project);
@@ -468,7 +490,7 @@ export function buildPrintableHtml(project, options = {}) {
           }
           if (block.type === "diagram") {
             return `<div class="figure-container">
-              <div class="figure-box">[Diagram: ${escapeHtml(block.caption || "Project Visual")}]</div>
+              <img src="${figures.get(block.code).png}" alt="${escapeHtml(block.caption)}" style="max-width:100%;max-height:7in" />
               ${block.caption ? `<p class="figure-caption"><em>${escapeHtml(block.caption)}</em></p>` : ""}
             </div>`;
           }
@@ -503,7 +525,6 @@ table.apa-table { width: 100%; border-collapse: collapse; border-top: 1.5pt soli
 table.apa-table th { border-bottom: 1pt solid #000; padding: 6pt 8pt; text-align: left; font-weight: bold; font-size: ${sizePt * 0.95}pt; }
 table.apa-table td { padding: 5pt 8pt; text-align: left; font-size: ${sizePt * 0.95}pt; }
 .figure-container { margin: 18pt 0; text-align: center; page-break-inside: avoid; }
-.figure-box { border: 1pt dashed #666; padding: 24pt; background: #f8f8f8; font-family: sans-serif; font-size: 10pt; color: #444; border-radius: 4pt; }
 .figure-caption { font-weight: bold; margin-top: 6pt; font-size: ${sizePt * 0.95}pt; }
 </style></head><body><div class="title-page">${title}</div>${preliminary}${main}${referenceSection}${appendixSection}</body></html>`;
 }

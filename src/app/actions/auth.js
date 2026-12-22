@@ -1,5 +1,6 @@
 "use server";
 
+import { recordMetric } from "../../lib/measure";
 import { createHash } from "node:crypto";
 import { activeUser, getAuth } from "../../lib/auth/server";
 import {
@@ -36,6 +37,13 @@ export async function getAccountSession() {
 }
 
 export async function registerAccount(formData) {
+  const start = performance.now();
+  const result = await registerAccountInternal(formData);
+  recordMetric("Registration", result.error ? 400 : 200, Math.round(performance.now()-start));
+  return result;
+}
+
+async function registerAccountInternal(formData) {
   const name = String(formData.get("name") || "").trim();
   const email = String(formData.get("email") || "").trim().toLowerCase();
   const password = String(formData.get("password") || "");
@@ -61,6 +69,13 @@ export async function registerAccount(formData) {
 }
 
 export async function signInAccount(formData) {
+  const start = performance.now();
+  const result = await signInAccountInternal(formData);
+  recordMetric("Sign in", result.error ? 400 : 200, Math.round(performance.now()-start));
+  return result;
+}
+
+async function signInAccountInternal(formData) {
   const email = String(formData.get("email") || "").trim().toLowerCase();
   const password = String(formData.get("password") || "");
 
@@ -144,32 +159,38 @@ export async function requestAdminMagicLink(formData) {
 }
 
 export async function requestAdminPasswordReset(formData) {
+  return sendReset(formData, true);
+}
+
+export async function requestStudentPasswordReset(formData) {
+  return sendReset(formData, false);
+}
+
+async function sendReset(formData, admin) {
   const email = String(formData.get("email") || "").trim().toLowerCase();
 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
     return { error: "Enter a valid email address." };
   }
-  if (!hasAdminConfiguration()) {
+  if (admin && !hasAdminConfiguration()) {
     return { error: "Admin password recovery is not configured. Contact the site administrator." };
   }
 
   try {
-    if (!(await isAdminEmailAuthorized(email))) return { success: true };
+    if (admin && !(await isAdminEmailAuthorized(email))) return { success: true };
 
-    const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL;
-    const siteUrl = configuredSiteUrl
-      ? configuredSiteUrl.startsWith("http") ? configuredSiteUrl : `https://${configuredSiteUrl}`
-      : "http://localhost:3000";
-    const redirectTo = new URL("/admin/reset-password", siteUrl).toString();
+    const siteUrl = process.env.SITE_URL || process.env.NEXT_PUBLIC_SITE_URL ||
+      (process.env.NODE_ENV === "production" ? "https://projectpilot.com.ng" : "http://localhost:3000");
+    const redirectTo = new URL(admin ? "/admin/reset-password" : "/reset-password", siteUrl).toString();
     const { error } = await getAuth().requestPasswordReset({ email, redirectTo });
     if (error) {
-      console.error("Could not request an admin password reset:", error);
+      console.error("Reset request failed", error?.status);
       return { error: "Could not send a reset email right now. Try again later." };
     }
 
     return { success: true };
   } catch (error) {
-    console.error("Could not request an admin password reset:", error);
+    console.error("Reset request failed", error?.status);
     return { error: "Could not send a reset email right now. Try again later." };
   }
 }
@@ -287,13 +308,13 @@ export async function resetAdminPassword(formData) {
   try {
     const { error } = await getAuth().resetPassword({ newPassword: password, token });
     if (error) {
-      console.error("Could not reset the admin password:", error);
+      console.error("Password update failed", error?.status);
       return { error: "This reset link is invalid or has expired. Request a new one." };
     }
 
     return { success: true };
   } catch (error) {
-    console.error("Could not reset the admin password:", error);
+    console.error("Password update failed", error?.status);
     return { error: "Could not reset the password. Request a new link and try again." };
   }
 }

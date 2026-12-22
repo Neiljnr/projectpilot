@@ -4,7 +4,7 @@ import { useState } from "react";
 import { resetAdminPassword } from "../../actions/auth";
 import styles from "../admin.module.css";
 
-export default function AdminResetPassword() {
+export default function AdminResetPassword({ student = false }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [reset, setReset] = useState(false);
@@ -37,7 +37,7 @@ export default function AdminResetPassword() {
   return (
     <main className={styles.accessPage}>
       <section className={styles.accessCard}>
-        <div className={styles.eyebrow}>PROJECTPILOT / ADMIN</div>
+        <div className={styles.eyebrow}>PROJECTPILOT / {student ? "STUDENT" : "ADMIN"}</div>
         <h1>Choose a new password</h1>
         <p>Use a password between 8 and 128 characters.</p>
 
@@ -45,7 +45,7 @@ export default function AdminResetPassword() {
         {reset ? (
           <>
             <div className={styles.success} role="status">Your password has been updated.</div>
-            <a href="/admin/login">Sign in to admin</a>
+            <a href={student ? "/?signin=1" : "/admin/login"}>Sign in</a>
           </>
         ) : (
           <form className={styles.loginForm} onSubmit={handleSubmit}>
@@ -81,7 +81,7 @@ export default function AdminResetPassword() {
           </form>
         )}
 
-        {!reset && <a href="/admin/login">Return to admin sign in</a>}
+        {!reset && <a href={student ? "/?signin=1" : "/admin/login"}>Return to sign in</a>}
       </section>
     </main>
   );

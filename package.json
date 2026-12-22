@@ -6,9 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --test tests/save.test.mjs tests/beta.test.mjs tests/accounts.test.mjs",
+    "test": "node --test tests/save.test.mjs tests/beta.test.mjs tests/accounts.test.mjs tests/quality.test.mjs tests/routes.test.mjs",
     "test:browser": "node tests/browser.mjs",
-    "test:access": "node tests/beta-access.mjs"
+    "test:access": "node tests/beta-access.mjs",
+    "test:exports": "node tests/exports.mjs",
+    "test:load": "node tests/local-load.mjs"
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.1",

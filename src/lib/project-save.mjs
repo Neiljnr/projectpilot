@@ -13,7 +13,9 @@ export function createProjectWriter(owner, request = fetch) {
           body: JSON.stringify({ owner, project, revision: revisions.get(project.id) ?? null }),
           signal: AbortSignal.timeout(20000)
         });
-        const result = await response.json();
+        if (response.status === 413) throw new Error("Project too large to sync. Reduce embedded images or attachments before saving.");
+        const result = await response.json().catch(() => null);
+        if (!result) throw new Error("Save service unavailable. Please retry.");
         if (!response.ok) throw new Error(result.error || "Could not save project.");
         revisions.set(project.id, result.revision);
         return result;

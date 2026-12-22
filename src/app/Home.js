@@ -1,6 +1,8 @@
 "use client";
 
 import { createProjectWriter, recoveryKey, clearMatchingDraft } from "../lib/project-save.mjs";
+import { observeHomepage, reportExperience } from "../lib/client-metrics";
+import { reviewDraft } from "../lib/draft-review.mjs";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { countChapterWords } from "../lib/word-count";
 import { formatReference } from "../lib/references";
@@ -67,7 +69,7 @@ function MermaidDiagram({ code, id }) {
 
     import("mermaid")
       .then(({ default: mermaid }) => {
-        mermaid.initialize({ startOnLoad: false, securityLevel: "loose", theme: "neutral" });
+        mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "neutral" });
         const safeId = (id || Math.random().toString(36).substring(7)).replace(/[^a-zA-Z0-9_-]/g, "_");
         const uniqueId = `mermaid_fig_${safeId}_${Math.floor(Math.random() * 100000)}`;
         return mermaid.render(uniqueId, cleanCode);
@@ -167,6 +169,14 @@ export default function Home() {
   const [currentChapter, setCurrentChapter] = useState(1);
   const [editorText, setEditorText] = useState("");
   const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false);
+  const [retrySave, setRetrySave] = useState(0);
+  const chapterBusy = useRef(false);
+  const currentDraft = useRef(null);
+  useEffect(() => {
+    currentDraft.current = {project, currentChapter};
+  }, [project, currentChapter]);
+
+  useEffect(observeHomepage, []);
   const [saveStatus, setSaveStatus] = useState("All changes saved locally");
   const [aiFeedback, setAiFeedback] = useState("");
   const [isAiLoading, setIsAiLoading] = useState(false);
@@ -554,6 +564,11 @@ export default function Home() {
     if (started.current) return;
     started.current = true;
     setMounted(true);
+    if (new URLSearchParams(location.search).get("signin") === "1") {
+      setAccountMode("sign-in");
+      setIsAccountModalOpen(true);
+      history.replaceState(null, "", "/");
+    }
     fetch("/api/page-view?path=%2F", { method: "POST", keepalive: true }).catch(() => {});
     loadAccountProject().catch((error) => {
       if (!writer.current) restoreGuest();
@@ -601,7 +616,14 @@ export default function Home() {
       return;
     }
     dirty.current = true;
-    try { sessionStorage.setItem(recoveryKey(accountUser.id), JSON.stringify(project)); } catch {}
+    let backedUp = false;
+    try {
+      sessionStorage.setItem(recoveryKey(accountUser.id), JSON.stringify(project));
+      backedUp = true;
+    } catch {}
+    const retry = () => { if (dirty.current) setRetrySave(v => v + 1); };
+    window.addEventListener("online", retry);
+    setSaveStatus(navigator.onLine ? "Unsaved changes" : "Offline. Reconnect to save.");
     const warn = (event) => {
       if (!dirty.current) return;
       event.preventDefault();
@@ -611,6 +633,10 @@ export default function Home() {
 
     let cancelled = false;
     const timeout = setTimeout(async () => {
+      if (!navigator.onLine) {
+        setSaveStatus(backedUp ? "Offline. Keep this tab open until your changes sync." : "Offline. No backup available. Keep this tab open.");
+        return;
+      }
       setSaveStatus("Saving to your account...");
       try {
         const result = await persist(project);
@@ -638,7 +664,7 @@ export default function Home() {
           setSaveStatus("Saved to your account");
         }
       } catch (error) {
-        if (!cancelled) setSaveStatus(`Cloud save failed: ${error.message || "Please retry."}`);
+        if (!cancelled) setSaveStatus(`Cloud save failed: ${error.message || "Please retry."}${backedUp ? "" : " No local backup. Keep this tab open and copy your work."}`);
       }
     }, 700);
 
@@ -646,8 +672,9 @@ export default function Home() {
       cancelled = true;
       clearTimeout(timeout);
       window.removeEventListener("beforeunload", warn);
+      window.removeEventListener("online", retry);
     };
-  }, [accountReady, accountUser, mounted, project]);
+  }, [accountReady, accountUser, mounted, project, retrySave]);
 
   // Timer for live generation progress feedback
   useEffect(() => {
@@ -669,7 +696,7 @@ export default function Home() {
     let isMounted = true;
     import("mermaid")
       .then(({ default: mermaid }) => {
-        mermaid.initialize({ startOnLoad: false, securityLevel: "loose", theme: "dark" });
+        mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "dark" });
         return mermaid.render(`studio-diagram-${Date.now()}`, diagramModalCode);
       })
       .then((res) => {
@@ -1142,7 +1169,7 @@ export default function Home() {
     if (!diagramCode || !diagramPreviewRef.current) return;
     let isMounted = true;
     import("mermaid").then(({ default: mermaid }) => {
-      mermaid.initialize({ startOnLoad: false, securityLevel: "loose", theme: "neutral" });
+      mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "neutral" });
       return mermaid.render(`project-diagram-${Date.now()}`, diagramCode);
     }).then((result) => {
       if (isMounted && diagramPreviewRef.current) diagramPreviewRef.current.innerHTML = result.svg;
@@ -1309,6 +1336,12 @@ export default function Home() {
       return;
     }
 
+    if (chapterBusy.current || isAiLoading) return;
+    if (!navigator.onLine) {
+      setAiFeedback("Reconnect before requesting a chapter.");
+      return;
+    }
+    chapterBusy.current = true;
     setIsAiLoading(true);
     setAiFeedback("");
     try {
@@ -1404,6 +1437,10 @@ export default function Home() {
       }
       if (!response.ok) throw new Error(result.error || "Chapter generation failed.");
       
+      if (currentDraft.current.project !== project || currentDraft.current.currentChapter !== currentChapter) {
+        setAiFeedback("Your project changed during generation. Your latest edits were preserved. Retry when ready.");
+        return;
+      }
       let finalDraftContent = sanitizeAcademicDraft(result.content);
       let cleanDiagram = sanitizeOrConvertMermaid(result.diagram || "");
 
@@ -1424,6 +1461,11 @@ export default function Home() {
       const minimumGeneratedWords = actionType === "supervisor-rewrite" ? 100 : 500;
       if (generatedWordCount < minimumGeneratedWords) {
         throw new Error(`The generated chapter contains ${generatedWordCount} words; at least ${minimumGeneratedWords} words are required. Please try again or provide more source details.`);
+      }
+      const review = reviewDraft(finalDraftContent, [projectContext.sources, approvedReferences, project.findings], currentChapter, project.projectType !== "non-empirical");
+      if (review.length && !window.confirm("Review before using this draft\n\n" + review.join("\n") + "\n\nContinue with this draft for manual review?")) {
+        setAiFeedback("Draft skipped. Your chapter is unchanged.");
+        return;
       }
       if (actionType === "supervisor-rewrite") {
         setPendingSupervisorDraft({
@@ -1465,6 +1507,7 @@ export default function Home() {
     } catch (error) {
       setAiFeedback(error.message || "Chapter generation failed. Check your connection and AI configuration.");
     } finally {
+      chapterBusy.current = false;
       setIsAiLoading(false);
     }
   };
@@ -1749,6 +1792,15 @@ export default function Home() {
       0
     );
     const warnings = exportWarnings(project, maxChapter);
+    const evidence = [projectContext?.sources, project.references, project.findings];
+    for (const [number,chapter] of targetChapters) {
+      for (const issue of reviewDraft(chapter.content, evidence, number, project.projectType !== "non-empirical")) {
+        warnings.push("Chapter " + number + " - " + issue);
+      }
+    }
+    if (!maxChapter && project.projectType !== "non-empirical" && !project.findings?.trim()) {
+      warnings.push("No findings entered. Verify Chapter 4 against your actual data and Chapter 5 against your original objectives.");
+    }
     if (unresolved > 0) {
       warnings.push(`${unresolved} placeholder(s) such as [PROJECT DETAIL NEEDED] or [SOURCE NEEDED] are still in Chapters 1 to ${maxChapter || 5}.`);
     }
@@ -1760,6 +1812,7 @@ export default function Home() {
 
   const handleExportWord = async (maxChapter = null, options = {}) => {
     if (!checkExportReady(maxChapter, options)) return;
+    const startedAt = performance.now();
     const preliminaryOnly = options.preliminaryOnly === true;
     const isProposal = Boolean(maxChapter && maxChapter <= 3);
 
@@ -1778,7 +1831,8 @@ export default function Home() {
       document.body.appendChild(downloadLink);
       downloadLink.click();
       document.body.removeChild(downloadLink);
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      reportExperience("Word ready", performance.now()-startedAt);
       setAiFeedback(
         preliminaryOnly
           ? "✅ Preliminary Pages (.docx) downloaded successfully!"
@@ -1787,26 +1841,30 @@ export default function Home() {
             : "✅ Full Manuscript (.docx) downloaded successfully!"
       );
     } catch (error) {
+      reportExperience("Word failed", performance.now()-startedAt);
       setAiFeedback(`Could not create the DOCX file: ${error.message}`);
     }
   };
 
   const handleExportPdf = async (maxChapter = null, options = {}) => {
     if (!checkExportReady(maxChapter, options)) return;
+    const startedAt = performance.now();
     const preliminaryOnly = options.preliminaryOnly === true;
     const isProposal = Boolean(maxChapter && maxChapter <= 3);
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
+      reportExperience("PDF failed", performance.now()-startedAt);
       setAiFeedback("Allow pop-ups for this page, then choose Export PDF again.");
       return;
     }
     let html;
     try {
       const { buildPrintableHtml } = await import("../lib/export-manuscript");
-      html = buildPrintableHtml(project, { ...options, maxChapter });
-    } catch {
+      html = await buildPrintableHtml(project, { ...options, maxChapter });
+    } catch (error) {
+      reportExperience("PDF failed", performance.now()-startedAt);
       printWindow.close();
-      setAiFeedback("Could not prepare the PDF. Please try again.");
+      setAiFeedback(error.message || "Could not prepare the PDF. Please try again.");
       return;
     }
     if (printWindow.closed) return;
@@ -1816,6 +1874,7 @@ export default function Home() {
       await printWindow.document.fonts?.ready;
       if (!printWindow.closed) {
         printWindow.focus();
+        reportExperience("PDF ready", performance.now()-startedAt);
         printWindow.print();
       }
     };

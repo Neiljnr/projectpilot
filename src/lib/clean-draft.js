@@ -100,7 +100,7 @@ export function sanitizeAcademicDraft(text = "") {
   const mermaidBlocks = [];
   let sanitized = text.replace(/```(?:mermaid)?\s*([\s\S]*?)```/gi, (match) => {
     mermaidBlocks.push(match);
-    return `__PROJECTPILOT_MERMAID_${mermaidBlocks.length - 1}__`;
+    return `PROJECTPILOT:FIGURE:${mermaidBlocks.length - 1}:END`;
   });
 
   // 2. Remove raw markdown code fences around standard prose (e.g. ```markdown or ```)
@@ -120,7 +120,8 @@ export function sanitizeAcademicDraft(text = "") {
   sanitized = sanitized.replace(/\*\*\s*\*\*/g, "");
   sanitized = sanitized.replace(/__\s*__/g, "");
 
-  sanitized = sanitizeLatexNotation(sanitized);
+  sanitized = sanitized.split(/(https?:\/\/[^\s]+|\b10\.\d{4,9}\/[^\s]+)/gi)
+    .map((part, i) => i % 2 ? part : sanitizeLatexNotation(part)).join("");
 
   // 5. Line-by-line processing
   const lines = sanitized.split(/\r?\n/);
@@ -136,7 +137,7 @@ export function sanitizeAcademicDraft(text = "") {
     }
 
     // Preserve mermaid placeholder intact
-    if (line.startsWith("__PROJECTPILOT_MERMAID_")) {
+    if (line.startsWith("PROJECTPILOT:FIGURE:")) {
       processedLines.push(line);
       continue;
     }
@@ -186,8 +187,8 @@ export function sanitizeAcademicDraft(text = "") {
   sanitized = processedLines.join("\n");
 
   // 6. Restore mermaid blocks
-  sanitized = sanitized.replace(/__PROJECTPILOT_MERMAID_(\d+)__/g, (match, index) => {
-    return mermaidBlocks[Number(index)] || "";
+  sanitized = sanitized.replace(/PROJECTPILOT:FIGURE:(\d+):END/g, (match, index) => {
+    return mermaidBlocks[Number(index)] || match;
   });
 
   // 7. Normalize consecutive blank lines to standard paragraph breaks (max 2 newlines)

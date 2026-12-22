@@ -15,6 +15,12 @@ async function handle(request) {
       if (!/^\d{1,18}$/.test(id)) return new Response(null, {status:400});
       if (request.method === "PATCH") {
         const body = await request.json().catch(() => null);
+        if (typeof body?.critical === "boolean") {
+          const rows = await sql`UPDATE projectpilot_feedback
+            SET details = jsonb_set(details, '{critical}', to_jsonb(${body.critical}::boolean))
+            WHERE id=${id} RETURNING id`;
+          return new Response(null,{status:rows.length ? 204 : 404});
+        }
         if (typeof body?.resolved !== "boolean") return new Response(null, {status:400});
         const rows = await sql`UPDATE projectpilot_feedback SET resolved=${body.resolved} WHERE id=${id} RETURNING id`;
         return new Response(null, {status:rows.length ? 204 : 404});
@@ -26,22 +32,34 @@ async function handle(request) {
       });
     }
     const offset = Math.max(0, Math.min(1000000, parseInt(params.get("offset"),10) || 0));
-    const [reports, [summary], checks, stats] = await Promise.all([
+    const [reports, [summary], checks, stats, segments, [usage]] = await Promise.all([
       sql`SELECT id, created_at, details, rating, resolved, screenshot IS NOT NULL AS attached
           FROM projectpilot_feedback ORDER BY id DESC LIMIT 20 OFFSET ${offset}`,
       sql`SELECT count(*)::int AS reports, count(*) FILTER (WHERE NOT resolved)::int AS open,
-          round(avg(rating),1) AS rating FROM projectpilot_feedback`,
+          round(avg(rating),2) AS rating,
+          count(*) FILTER (WHERE NOT resolved AND details->>'critical'='true')::int AS critical FROM projectpilot_feedback`,
       sql`SELECT key AS task, count(*) FILTER (WHERE value='Passed')::int AS passed,
           count(*) FILTER (WHERE value='Failed')::int AS failed
           FROM projectpilot_checklist, jsonb_each_text(tasks) GROUP BY key`,
       sql`SELECT feature, sum(requests)::int AS requests,
+          coalesce(sum(requests) FILTER (WHERE status=200),0)::int AS good,
+          coalesce(sum(requests) FILTER (WHERE status=429),0)::int AS throttled,
           coalesce(sum(requests) FILTER (WHERE status>=400),0)::int AS errors,
           round(sum(total_ms)/sum(requests))::int AS average, max(max_ms) AS slowest,
           array_agg(DISTINCT status) FILTER (WHERE status>=400) AS codes
           FROM projectpilot_request_stats WHERE bucket >= date_trunc('hour',now()) - interval '167 hours'
-          GROUP BY feature ORDER BY errors DESC, requests DESC`
+          GROUP BY feature ORDER BY errors DESC, requests DESC`,
+      sql`SELECT coalesce(nullif(details->>'network',''),'Unspecified') AS network,
+          coalesce(nullif(details->>'device',''),'Unspecified') AS device,
+          count(*)::int AS reports, round(avg(rating),1) AS rating
+          FROM projectpilot_feedback GROUP BY 1,2 ORDER BY reports DESC LIMIT 30`,
+      sql`SELECT coalesce(sum(estimated_cost_usd),0) AS spend,
+          count(*) FILTER (WHERE estimated_cost_usd IS NULL)::int AS unpriced
+          FROM projectpilot_activity WHERE event_type='ai_request' AND key_source='platform_key'
+          AND created_at >= date_trunc('month',now())`
     ]);
-    return Response.json({reports,summary,checks,stats}, {headers});
+    const budget = Number(process.env.AI_MONTHLY_BUDGET_USD) || null;
+    return Response.json({reports,summary,checks,stats,segments,usage,budget}, {headers});
   } catch {
     return Response.json({error:"Beta reports unavailable. Check database migration 0005."}, {status:503});
   }
