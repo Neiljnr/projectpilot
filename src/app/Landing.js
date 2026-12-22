@@ -25,7 +25,7 @@ export default function Landing({
         <div className="container hero-content">
           <div className="badge badge-violet">
             <span className="pulse-dot"></span>
-            <span>Early prototype • Academic project workspace for Nigerian students</span>
+            <span>Academic workspace for Nigerian students</span>
           </div>
 
           <h1 className="hero-title">
@@ -352,7 +352,7 @@ export default function Landing({
             Ready to Complete Your Final-Year Project with Confidence?
           </h2>
           <p style={{ color: "var(--text-secondary)", fontSize: "1.1rem", maxWidth: "640px", margin: "0 auto 30px" }}>
-            Try the early prototype and help shape a student pilot with feedback on the complete project workflow.
+            Start a new project or open your dashboard to continue writing.
           </p>
           <div style={{ display: "flex", gap: "16px", justifyContent: "center", flexWrap: "wrap" }}>
             <button
