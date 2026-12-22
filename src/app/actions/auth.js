@@ -1,7 +1,7 @@
 "use server";
 
 import { createHash } from "node:crypto";
-import { getAuth } from "../../lib/auth/server";
+import { activeUser, getAuth } from "../../lib/auth/server";
 import {
   hasAdminConfiguration,
   isAdminEmailAuthorized,
@@ -17,7 +17,7 @@ export async function getAccountSession() {
       console.error("Could not retrieve the account session:", error);
       return { error: "Could not verify your account session." };
     }
-    const user = data?.user || null;
+    const user = await activeUser(data);
     let admin = false;
     if (user?.id) {
       try {
@@ -89,7 +89,7 @@ export async function updateAccountProfile(formData) {
     const auth = getAuth();
     const { data: session, error: sessionError } = await auth.getSession();
     if (sessionError) return { error: "Could not verify your account session. Please try again." };
-    if (!session?.user?.id) return { error: "Sign in to edit your profile." };
+    if (!(await activeUser(session))) return { error: "Sign in to edit your profile." };
 
     const { error } = await auth.updateUser({ name });
     if (error) return { error: error.message || "Could not update your profile." };

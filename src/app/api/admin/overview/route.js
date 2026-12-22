@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { getAdminAccess } from "../../../../lib/admin";
+import { getAdminAccess, isAdminEmail } from "../../../../lib/admin";
 import { getDatabase } from "../../../../lib/database";
 
 export async function GET() {
@@ -23,7 +23,12 @@ export async function GET() {
     };
     const [userRows, projectRows, usageRows, activityRows, trackingRows, pageViewRows] = await Promise.all([
       sql`
-        SELECT u.id::text AS "userId", u.name, u.email, u."createdAt" AS "createdAt"
+        SELECT u.id::text AS "userId", u.name, u.email, u."createdAt" AS "createdAt",
+          u."updatedAt"::text AS revision,
+          (coalesce(u.banned,false) AND (u."banExpires" IS NULL OR u."banExpires" > now())) AS suspended,
+          (coalesce(u.role,'user') <> 'user' OR EXISTS (
+            SELECT 1 FROM projectpilot_admins a WHERE a.user_id=u.id::text OR a.email=lower(u.email)
+          )) AS protected
         FROM neon_auth."user" u
         ORDER BY u."createdAt" DESC
       `,
@@ -169,6 +174,7 @@ export async function GET() {
       const lastActivityAt = Math.max(latestProjectUpdate, latestEvent);
       return {
         ...user,
+        protected: user.protected || user.userId === account.userId || isAdminEmail(user.email),
         projects,
         aiRequests,
         pricedRequests,

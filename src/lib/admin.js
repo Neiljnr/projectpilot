@@ -54,14 +54,14 @@ export async function getAdminAccess() {
   }
 
   try {
-    const { getAuth } = await import("./auth/server");
+    const { getAuth, activeUser } = await import("./auth/server");
     const { data, error } = await getAuth().getSession();
     if (error) {
       console.error("Could not verify the admin session:", error);
       return { error: "Could not verify your account session.", status: 503 };
     }
 
-    const user = data?.user;
+    const user = await activeUser(data);
     if (!user?.id) return { error: "Sign in to access the admin dashboard.", status: 401 };
     if (!(await isAdminUser(user))) {
       return { error: "This account is not authorized to access the admin dashboard.", status: 403 };

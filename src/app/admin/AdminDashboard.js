@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import styles from "./admin.module.css";
+import ManageAccount from "./ManageAccount";
 
 function formatCurrency(value) {
   return new Intl.NumberFormat("en-US", {
@@ -48,6 +49,8 @@ function activityLabel(activity) {
 import BetaReports from "./BetaReports";
 
 export default function AdminDashboard() {
+  const [selected, setSelected] = useState(null);
+  const [notice, setNotice] = useState("");
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -105,6 +108,12 @@ export default function AdminDashboard() {
         </div>
 
         {error && <div className={styles.error} role="alert">{error}</div>}
+        {selected && <ManageAccount user={selected} close={() => setSelected(null)} onSaved={action => {
+          const messages = {rename:"Display name saved", revoke:"Sessions ended", suspend:"Account suspended", restore:"Access restored", delete:"Account deleted"};
+          setNotice(messages[action] + " for " + selected.email);
+          setSelected(null);
+          loadDashboard();
+        }} />}
         {!!data?.warnings?.length && (
           <div className={styles.notice} role="status">
             <span className={styles.noticeDot} />
@@ -148,6 +157,7 @@ export default function AdminDashboard() {
               />
             </label>
           </div>
+          {notice && <p role="status" className={styles.notice}>{notice}</p>}
           {loading && !data ? (
             <div className={styles.emptyState}>Loading account activity…</div>
           ) : visibleUsers.length === 0 ? (
@@ -171,6 +181,15 @@ export default function AdminDashboard() {
                       <td>
                         <strong>{user.name || "Unnamed account"}</strong>
                         <span className={styles.secondaryText}>{user.email}</span>
+                        <div className={styles.accountRow}>
+                          {user.protected ? <span>Protected admin</span> : <>
+                            <span className={user.suspended ? styles.warning : undefined}>
+                              {user.suspended ? "Suspended" : "Active"}
+                            </span>
+                            <button type="button" disabled={loading} aria-label={"Manage " + user.email}
+                              onClick={() => { setNotice(""); setSelected(user); }}>Manage</button>
+                          </>}
+                        </div>
                       </td>
                       <td>
                         {user.projects.length ? (
