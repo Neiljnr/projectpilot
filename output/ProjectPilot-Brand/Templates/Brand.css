@@ -1,0 +1,42 @@
+:root {
+  --navy-950: #040814;
+  --navy-900: #080f24;
+  --navy-850: #0d1736;
+  --navy-800: #14214b;
+  --navy-700: #1e316d;
+  --violet-600: #6366f1;
+  --violet-500: #7c3aed;
+  --violet-400: #a78bfa;
+  --violet-300: #c4b5fd;
+  --violet-glow: rgba(124, 58, 237, 0.25);
+  --cyan-400: #38bdf8;
+  --emerald-400: #34d399;
+  --amber-400: #fbbf24;
+  --rose-400: #f43f5e;
+  
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --text-inverse: #020617;
+  
+  --card-bg: rgba(13, 23, 54, 0.65);
+  --card-border: rgba(255, 255, 255, 0.08);
+  --card-border-hover: rgba(139, 92, 246, 0.4);
+  
+  --glass-bg: rgba(15, 23, 42, 0.75);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --surface-raised: #111c40;
+  
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-full: 9999px;
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 20px 40px rgba(0, 0, 0, 0.6);
+  --shadow-glow: 0 0 30px rgba(124, 58, 237, 0.3);
+
+    --logo-gradient:linear-gradient(135deg,#6366f1,#8b5cf6,#38bdf8);
+}
