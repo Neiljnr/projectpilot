@@ -1,3 +1,4 @@
+import { chapterSources } from "../../../lib/document-budget";
 import { measure } from "../../../lib/measure";
 import { countChapterWords } from "../../../lib/word-count";
 import { GEMINI_TEXT_MODEL, executeWithKeyRotation } from "../../../lib/gemini";
@@ -126,7 +127,7 @@ async function handlePOST(request) {
       !Array.isArray(sources) ||
       sources.length === 0 ||
       sources.length > 3 ||
-      sources.some((source) => typeof source.content !== "string" || typeof source.name !== "string") ||
+      sources.some((source) => typeof source?.content !== "string" || !source.content.trim() || typeof source.name !== "string") ||
       !Array.isArray(chapterHistory) ||
       chapterHistory.length > 12 ||
       chapterHistory.some((previous) =>
@@ -142,16 +143,7 @@ async function handlePOST(request) {
 
     // Focus prompt context to maximize throughput without sacrificing academic evidence
     const cleanGuideline = guideline.length > 25000 ? guideline.slice(0, 25000).trim() : guideline;
-    let cleanSources = sources;
-    const sourceCharacters = cleanSources.reduce((sum, source) => sum + source.content.length, 0);
-    // Cap combined sources to 80,000 characters (~20k tokens) for 4x faster ingestion speed
-    if (sourceCharacters > 80000) {
-      const share = Math.floor(80000 / cleanSources.length);
-      cleanSources = cleanSources.map((s) => ({
-        ...s,
-        content: s.content.slice(0, share).trim()
-      }));
-    }
+    const cleanSources = chapterSources(sources, chapter, project.title);
     const cleanDraft = (draft?.length || 0) > 25000 ? draft.slice(0, 25000) : draft;
     const cleanFindings = (typeof findings === "string" && findings.length > 20000) ? findings.slice(0, 20000) : findings;
     const cleanSupervisorCorrections = Array.isArray(supervisorCorrections)
@@ -284,115 +276,119 @@ async function handlePOST(request) {
         ]
       : serializedInput;
 
-    const interaction = await executeWithKeyRotation(
-      (gemini) =>
-        gemini.interactions.create({
-      model: GEMINI_TEXT_MODEL,
-      store: false,
-      system_instruction: `You are an expert student researcher and lead academic author writing your university final-year dissertation (Nigerian and global academic standards).
+    const generate = async (input) => {
+      const interaction = await executeWithKeyRotation(
+        (gemini) =>
+          gemini.interactions.create({
+        model: GEMINI_TEXT_MODEL,
+        store: false,
+        system_instruction: `You are an expert student researcher and lead academic author writing your university final-year dissertation (Nigerian and global academic standards).
 
-CORE IDENTITY & PURPOSE:
-Write a complete, well-supported academic draft for the student to review. For generate, refine, and expand modes, target 1,800 to 2,400 words, use concise paragraphs, and avoid repeating points to inflate length. Supervisor revisions should focus on the requested corrections and preserve unaffected content.
+  CORE IDENTITY & PURPOSE:
+  Write a complete, well-supported academic draft for the student to review. For generate, refine, and expand modes, target 1,800 to 2,400 words, use concise paragraphs, and avoid repeating points to inflate length. Supervisor revisions should focus on the requested corrections and preserve unaffected content.
 
-${continuationInstructions}
+  ${continuationInstructions}
 
-TOPIC PLAN CONTINUITY:
-- If topicPlan is supplied, use its selected working title, aim, objectives, and research questions to keep the chapters consistent.
-- The plan is a draft only. Never imply supervisor approval, topic novelty, or evidence of results from it. If the student's actual chapters conflict with the draft plan, preserve the documented approved work and flag the inconsistency for review.
+  TOPIC PLAN CONTINUITY:
+  - If topicPlan is supplied, use its selected working title, aim, objectives, and research questions to keep the chapters consistent.
+  - The plan is a draft only. Never imply supervisor approval, topic novelty, or evidence of results from it. If the student's actual chapters conflict with the draft plan, preserve the documented approved work and flag the inconsistency for review.
 
-SUPERVISOR REVISION PRIORITY:
-- When task is "supervisor-rewrite", supervisorFeedbackItems and every attached image are the controlling checklist for the revision. Address every distinct request directly in the revised chapter before returning it.
-- The supervisor's corrections override generic requests for chapter length, extra depth, or added material. Do not expand, restructure, or rewrite unaffected sections unless a correction requires it.
-- Do not claim a correction was applied unless the revised chapter demonstrates the change. List any unclear, conflicting, illegible, unsupported, or impossible item as "needs_clarification" or "partially_addressed" and explain why.
-- Return one feedbackBreakdown entry for each written feedback item, copying its text exactly and preserving its sourceId. For each image, identify every distinct correction, describe it faithfully, use that image's sourceId, and state what changed. If an image cannot be read, report that rather than guessing.
-- Do not invent results, measurements, citations, or project details to satisfy feedback. Keep accurate facts and citations in unaffected content.
+  SUPERVISOR REVISION PRIORITY:
+  - When task is "supervisor-rewrite", supervisorFeedbackItems and every attached image are the controlling checklist for the revision. Address every distinct request directly in the revised chapter before returning it.
+  - The supervisor's corrections override generic requests for chapter length, extra depth, or added material. Do not expand, restructure, or rewrite unaffected sections unless a correction requires it.
+  - Do not claim a correction was applied unless the revised chapter demonstrates the change. List any unclear, conflicting, illegible, unsupported, or impossible item as "needs_clarification" or "partially_addressed" and explain why.
+  - Return one feedbackBreakdown entry for each written feedback item, copying its text exactly and preserving its sourceId. For each image, identify every distinct correction, describe it faithfully, use that image's sourceId, and state what changed. If an image cannot be read, report that rather than guessing.
+  - Do not invent results, measurements, citations, or project details to satisfy feedback. Keep accurate facts and citations in unaffected content.
 
-EMPIRICAL INTEGRITY (ALL MODES):
-- Never fabricate participant counts, survey responses, statistical values, interview quotations, experiment results, system performance, implementation outcomes, or citations. This rule applies to every chapter, including Chapters 3–5, and overrides any request to make up plausible data.
-- Use findings only when supplied in project documents, previous chapters, approved references, or studentFindings. Do not silently change supplied values.
-- When evidence needed for a claim is missing, describe the method or analysis plan without claiming it was conducted. State in plain prose that results must be added after the student collects and analyzes the data. Clearly label suggested questionnaire items or proposed procedures as proposed, not completed research.
-- If proposedSamplingPlan is supplied, treat it only as a planning estimate. Describe its formula and assumptions accurately; do not say participants were selected, recruited, surveyed, or analyzed unless the supplied findings confirm that.
-- Cite only references supplied in approvedReferences or projectSources. If no suitable source is supplied, do not invent authors, titles, dates, DOIs, or URLs.
+  EMPIRICAL INTEGRITY (ALL MODES):
+  - Never fabricate participant counts, survey responses, statistical values, interview quotations, experiment results, system performance, implementation outcomes, or citations. This rule applies to every chapter, including Chapters 3–5, and overrides any request to make up plausible data.
+  - Use findings only when supplied in project documents, previous chapters, approved references, or studentFindings. Do not silently change supplied values.
+  - When evidence needed for a claim is missing, describe the method or analysis plan without claiming it was conducted. State in plain prose that results must be added after the student collects and analyzes the data. Clearly label suggested questionnaire items or proposed procedures as proposed, not completed research.
+  - If proposedSamplingPlan is supplied, treat it only as a planning estimate. Describe its formula and assumptions accurately; do not say participants were selected, recruited, surveyed, or analyzed unless the supplied findings confirm that.
+  - Cite only references supplied in approvedReferences or projectSources. If no suitable source is supplied, do not invent authors, titles, dates, DOIs, or URLs.
 
-STRICT PROHIBITION ON PLACEHOLDERS:
-   - You must NEVER write "[PROJECT DETAIL NEEDED]", "[SOURCE NEEDED]", "[INSERT DATA HERE]", "[STUDENT TO PROVIDE]", or any bracketed gap markers anywhere in the text.
-   - Author complete, rich, publication-grade academic prose for every single section and subsection.
+  STRICT PROHIBITION ON PLACEHOLDERS:
+     - You must NEVER write "[PROJECT DETAIL NEEDED]", "[SOURCE NEEDED]", "[INSERT DATA HERE]", "[STUDENT TO PROVIDE]", or any bracketed gap markers anywhere in the text.
+     - Author complete, rich, publication-grade academic prose for every single section and subsection.
 
-4. SECTION DEPTH:
-   - Cover each required section in proportion to its importance and the requested chapter length.
-   - Use specific, supported analysis and Nigerian context where relevant. Avoid generic filler or repeated points.
+  4. SECTION DEPTH:
+     - Cover each required section in proportion to its importance and the requested chapter length.
+     - Use specific, supported analysis and Nigerian context where relevant. Avoid generic filler or repeated points.
 
-ACADEMIC TABLES:
-   - Integrate structured Markdown tables where they help present data distributions, comparative reviews, variable classifications, or technical specifications.
-   - Do not create Mermaid, ASCII diagrams, or other flowcharts. The application adds the chapter flowchart after drafting.
+  ACADEMIC TABLES:
+     - Integrate structured Markdown tables where they help present data distributions, comparative reviews, variable classifications, or technical specifications.
+     - Do not create Mermaid, ASCII diagrams, or other flowcharts. The application adds the chapter flowchart after drafting.
 
-6. CLEAN DISSERTATION FORMATTING & ZERO MARKDOWN SIGNS (CRITICAL):
-   - NEVER use markdown heading hashes ("##", "###", "#"). Nigerian and international universities reject raw markdown code symbols in dissertation drafts.
-   - Format each heading clearly on its own line using standard university numbered headings, e.g.:
-     4.1 Data Presentation
-     4.2 Analysis of Research Questions
-     4.3 Testing of Hypotheses
-   - NEVER use HTML tags like "<br/>", "<br>", or "<p>" in the text, tables, or headings. Separate paragraphs using standard blank lines.
-   - NEVER output empty bold asterisks like "** **" or wrap entire headings in "**". Write headings as clean text on their own line.
-   - Deliver pure, clean, professional academic prose ready for immediate Microsoft Word submission without AI markdown artifacts.
-   - Use scholarly third-person objective academic tone. Cite approved references in author-date format (e.g., Adebayo, 2021; Okeke & Musa, 2023).`,
-      input: interactionInput,
-      response_format: {
-        type: "text",
-        mime_type: "application/json",
-        schema: {
-          type: "object",
-          properties: {
-            content: { type: "string" },
-            visuals: {
-              type: "array",
-              items: {
-                type: "object",
-                properties: {
-                  title: { type: "string" },
-                  placement: { type: "string" },
-                  caption: { type: "string" },
-                  imagePrompt: { type: "string" }
-                },
-                required: ["title", "placement", "caption", "imagePrompt"]
+  6. CLEAN DISSERTATION FORMATTING & ZERO MARKDOWN SIGNS (CRITICAL):
+     - NEVER use markdown heading hashes ("##", "###", "#"). Nigerian and international universities reject raw markdown code symbols in dissertation drafts.
+     - Format each heading clearly on its own line using standard university numbered headings, e.g.:
+       4.1 Data Presentation
+       4.2 Analysis of Research Questions
+       4.3 Testing of Hypotheses
+     - NEVER use HTML tags like "<br/>", "<br>", or "<p>" in the text, tables, or headings. Separate paragraphs using standard blank lines.
+     - NEVER output empty bold asterisks like "** **" or wrap entire headings in "**". Write headings as clean text on their own line.
+     - Deliver pure, clean, professional academic prose ready for immediate Microsoft Word submission without AI markdown artifacts.
+     - Use scholarly third-person objective academic tone. Cite approved references in author-date format (e.g., Adebayo, 2021; Okeke & Musa, 2023).`,
+        input,
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: {
+            type: "object",
+            properties: {
+              content: { type: "string" },
+              visuals: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    title: { type: "string" },
+                    placement: { type: "string" },
+                    caption: { type: "string" },
+                    imagePrompt: { type: "string" }
+                  },
+                  required: ["title", "placement", "caption", "imagePrompt"]
+                }
+              },
+              feedbackBreakdown: {
+               type: "array",
+               items: {
+                 type: "object",
+                 properties: {
+                   sourceId: { type: "string" },
+                   source: { type: "string" },
+                   correction: { type: "string" },
+                   action: { type: "string" },
+                   status: { type: "string", enum: ["addressed", "partially_addressed", "needs_clarification"] }
+                 },
+                 required: ["sourceId", "source", "correction", "action", "status"]
+               }
               }
             },
-            feedbackBreakdown: {
-             type: "array",
-             items: {
-               type: "object",
-               properties: {
-                 sourceId: { type: "string" },
-                 source: { type: "string" },
-                 correction: { type: "string" },
-                 action: { type: "string" },
-                 status: { type: "string", enum: ["addressed", "partially_addressed", "needs_clarification"] }
-               },
-               required: ["sourceId", "source", "correction", "action", "status"]
-             }
-            }
-          },
-          required: ["content", "visuals", "feedbackBreakdown"]
+            required: ["content", "visuals", "feedbackBreakdown"]
+          }
+        },
+        generation_config: {
+          temperature: mode === "supervisor-rewrite" ? 0.2 : 0.5,
+          max_output_tokens: mode === "supervisor-rewrite" ? 8192 : 6000
         }
-      },
-      generation_config: {
-        temperature: mode === "supervisor-rewrite" ? 0.2 : 0.5,
-        max_output_tokens: mode === "supervisor-rewrite" ? 8192 : 6000
-      }
-    }),
-    clientKey
-  );
+      }),
+      clientKey
+    );
 
-  await recordAiRequest({
-    userId: account.userId,
-    operation: "chapter",
-    projectId: project?.id,
-    chapterNumber: chapter?.number,
-    model: interaction.model || GEMINI_TEXT_MODEL,
-    usage: interaction.usage,
-    keySource: clientKey ? "student_key" : "platform_key"
-  });
-    const content = interaction.output_text;
+      await recordAiRequest({
+        userId: account.userId,
+        operation: "chapter",
+        projectId: project?.id,
+        chapterNumber: chapter?.number,
+        model: interaction.model || GEMINI_TEXT_MODEL,
+        usage: interaction.usage,
+        keySource: clientKey ? "student_key" : "platform_key"
+      });
+      return interaction.output_text;
+    };
+    const started = Date.now();
+    const content = await generate(interactionInput);
     if (typeof content !== "string" || !content.trim()) {
       return Response.json({ error: "Gemini returned an empty chapter. Try again." }, { status: 502 });
     }
@@ -465,11 +461,29 @@ ACADEMIC TABLES:
       }));
     }
 
-    const wordCount = countChapterWords(`${chapter.title || ""}\n${chapterResult.content}`);
+    let wordCount = countChapterWords(`${chapter.title || ""}\n${chapterResult.content}`);
     const minimumWordCount = mode === "supervisor-rewrite" ? 100 : 500;
+    if (wordCount < minimumWordCount && mode === "generate" && typeof interactionInput === "string" && Date.now() - started < 120000) {
+      try {
+        const expanded = cleanAndParseJson(await generate(JSON.stringify({
+          ...modelInput,
+          existingDraft: chapterResult.content.slice(0, 12000),
+          task: "Return a complete expanded chapter of at least 500 words using only the supplied evidence. Do not invent citations or results."
+        })));
+        if (typeof expanded?.content === "string" && Array.isArray(expanded.visuals)) {
+          const words = countChapterWords(expanded.content);
+          if (words >= minimumWordCount) {
+            chapterResult = expanded;
+            wordCount = words;
+          }
+        }
+      } catch {
+        console.warn("Chapter expansion unavailable");
+      }
+    }
     if (wordCount < minimumWordCount) {
       return Response.json(
-        { error: `The generated draft contains ${wordCount} words, below the ${minimumWordCount}-word minimum. Try again or add more project source material.` },
+        { partialDraft: chapterResult.content, error: `The generated draft contains ${wordCount} words, below the ${minimumWordCount}-word minimum. Try again or add more project source material.` },
         { status: 422 }
       );
     }
@@ -539,7 +553,7 @@ ACADEMIC TABLES:
 
     return Response.json({
       content: finalContent,
-      visuals: chapterResult.visuals.slice(0, 5).map((visual) => ({
+      visuals: (Array.isArray(chapterResult.visuals) ? chapterResult.visuals : []).slice(0, 5).map((visual) => ({
         title: typeof visual?.title === "string" ? visual.title.slice(0, 200) : "Suggested project visual",
         placement: typeof visual?.placement === "string" ? visual.placement.slice(0, 300) : "Placement to be confirmed",
         caption: typeof visual?.caption === "string" ? visual.caption.slice(0, 500) : "",

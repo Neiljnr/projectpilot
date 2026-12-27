@@ -142,7 +142,7 @@ export async function executeWithKeyRotation(taskFn, headerKey = null) {
       lastError = error;
       const isFailoverCandidate = isRateLimitError(error) || error.status === 429 || error.status === 503;
       console.warn(
-        `[Gemini Auto-Failover] Key #${keyIndex + 1} (${apiKey.slice(0, 8)}...) failed (status=${error.status || 'unknown'}, msg=${error.message}). Attempt ${i + 1} of ${orderedKeys.length}.`
+        `[Gemini Auto-Failover] Key #${keyIndex + 1} failed (status=${error.status || 'unknown'}). Attempt ${i + 1} of ${orderedKeys.length}.`
       );
 
       if (isFailoverCandidate && i < orderedKeys.length - 1) {

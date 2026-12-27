@@ -1,3 +1,4 @@
+import { shortenSourcesCombined } from "../../../lib/document-budget";
 import { measure } from "../../../lib/measure";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
@@ -28,8 +29,8 @@ async function extractText(file, buffer) {
     );
     const parser = new PDFParse({ data: buffer });
     try {
-      const result = await parser.getText();
-      text = result.text;
+      const result = await parser.getText({ pageJoiner: "" });
+      text = result.pages.map(page => page.text).join("\n");
     } finally {
       await parser.destroy();
     }
@@ -60,30 +61,6 @@ function shortenGuideline(text, maxChars = MAX_GUIDELINE_CHARS) {
     return sliced.slice(0, lastNewline).trim();
   }
   return sliced.trim();
-}
-
-function shortenSourcesCombined(sources, maxCombinedChars = MAX_SOURCE_CHARS) {
-  const total = sources.reduce((sum, s) => sum + s.content.length, 0);
-  if (total <= maxCombinedChars) return sources;
-
-  const items = sources.map((s, idx) => ({ idx, name: s.name, content: s.content, len: s.content.length }));
-  items.sort((a, b) => a.len - b.len);
-
-  let remainingBudget = maxCombinedChars;
-  for (let i = 0; i < items.length; i++) {
-    const remainingCount = items.length - i;
-    const share = Math.floor(remainingBudget / remainingCount);
-    if (items[i].len > share) {
-      const sliced = items[i].content.slice(0, share);
-      const lastNewline = sliced.lastIndexOf("\n");
-      items[i].content = (lastNewline > share * 0.9 ? sliced.slice(0, lastNewline) : sliced).trim();
-      items[i].len = items[i].content.length;
-    }
-    remainingBudget -= items[i].len;
-  }
-
-  items.sort((a, b) => a.idx - b.idx);
-  return items.map(({ name, content }) => ({ name, content }));
 }
 
 async function extractSingleDocument(file, role) {

@@ -44,6 +44,8 @@ async function handle(request) {
       sql`SELECT feature, sum(requests)::int AS requests,
           coalesce(sum(requests) FILTER (WHERE status=200),0)::int AS good,
           coalesce(sum(requests) FILTER (WHERE status=429),0)::int AS throttled,
+          coalesce(sum(requests) FILTER (WHERE status BETWEEN 400 AND 499),0)::int AS rejected,
+          coalesce(sum(requests) FILTER (WHERE status>=500),0)::int AS failures,
           coalesce(sum(requests) FILTER (WHERE status>=400),0)::int AS errors,
           round(sum(total_ms)/sum(requests))::int AS average, max(max_ms) AS slowest,
           array_agg(DISTINCT status) FILTER (WHERE status>=400) AS codes

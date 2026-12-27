@@ -51,10 +51,10 @@ export default function BetaReports({refresh}) {
       {data && <div className={styles.beta}>
         <Readiness data={data} />
         <h3>API performance · Last 7 days</h3>
-        <p>{failed} unsuccessful generation requests. Times cover server processing. Errors include rejected requests and server failures. Token and cost totals above cover all time.</p>
+        <p>Unsuccessful generation requests · {failed}. Times cover server processing. 4xx includes validation, sign-in and rate limits. 5xx covers server and provider failures. Token and cost totals above cover all time.</p>
         {data.stats.length ? <div className={styles.tableWrap}><table className={styles.userTable}>
-          <thead><tr>{["Operation","Requests","Errors","Error codes","Average","Slowest"].map(h => <th key={h}>{h}</th>)}</tr></thead>
-          <tbody>{data.stats.filter(s => !s.feature.startsWith("LCP ") && !s.feature.endsWith(" preparation")).map(s => <tr key={s.feature}><td>{s.feature}</td><td>{s.requests}</td><td>{s.errors}</td><td>{s.codes?.join(", ") || "—"}</td><td>{s.average} ms</td><td>{s.slowest} ms</td></tr>)}</tbody>
+          <thead><tr>{["Operation","Requests","Errors","4xx","5xx","Error codes","Average","Slowest"].map(h => <th key={h}>{h}</th>)}</tr></thead>
+          <tbody>{data.stats.filter(s => !s.feature.startsWith("LCP ") && !s.feature.endsWith(" preparation")).map(s => <tr key={s.feature}><td>{s.feature}</td><td>{s.requests}</td><td>{s.errors}</td><td>{s.rejected}</td><td>{s.failures}</td><td>{s.codes?.join(", ") || "—"}</td><td>{s.average} ms</td><td>{s.slowest} ms</td></tr>)}</tbody>
         </table></div> : <p>No measured requests yet.</p>}
         <details><summary>Checklist results by task</summary>
           <p>Latest results from signed-in testers. Guest checklists stay on their devices.</p>

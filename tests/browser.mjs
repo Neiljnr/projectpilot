@@ -57,7 +57,7 @@ try {
       if (pathname.startsWith("/_next/static/")) return route.fulfill({path: ".next/" + pathname.slice(7)});
       return route.fulfill({json: {}});
     });
-    await page.goto("http://localhost:3000/");
+    await page.goto("http://localhost:" + (process.env.TEST_PORT || 3000) + "/");
     await page.waitForLoadState("networkidle");
     assert.equal(await page.evaluate(() => performance.getEntriesByType("resource").some(r => r.name.includes("fonts.googleapis.com"))), false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);

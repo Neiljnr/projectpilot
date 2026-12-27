@@ -1075,7 +1075,9 @@ export default function Studio({
               {isSearchingSources ? "Searching..." : "Search"}
             </button>
           </form>
-          {sourceSearchError && <p className="form-error" role="alert">{sourceSearchError}</p>}
+          {sourceSearchError && <div><p className="form-error" role="alert">{sourceSearchError}</p>
+            {sourceQuery.trim().length >= 3 && <button type="button" className="btn btn-secondary btn-sm" disabled={isSearchingSources} onClick={event => searchSources(event, true)}>Send these search terms to Crossref instead</button>}
+          </div>}
           {sourceResults.map((work) => (
             <div className="visual-plan-item" key={work.doi}>
               <strong>{work.title}</strong>
@@ -1134,16 +1136,9 @@ export default function Studio({
                 <div className="pipeline-timer">⏱️ {elapsedSeconds}s elapsed</div>
               </div>
               
-              <p className="pipeline-wait-note">The complete draft appears when Gemini finishes. It is sized for a faster first draft; the flowchart is added afterward.</p>
-              <div className="pipeline-bar-wrap">
-                <div 
-                  className="pipeline-bar-fill" 
-                  style={{ 
-                    width: `${Math.min(95, Math.max(12, elapsedSeconds * 4))}%` 
-                  }} 
-                />
-              </div>
-
+              <p className="pipeline-wait-note" role="status">
+                {elapsedSeconds >= 60 ? "Still waiting for your chapter. Keep this tab open. You don’t need to submit again." : "Keep this tab open while your draft is prepared. A short first draft may need a second pass."}
+              </p>
               <div className="pipeline-steps">
                 <div className="pipeline-step active">
                   <span className="step-icon">●</span>

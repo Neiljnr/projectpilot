@@ -1,5 +1,6 @@
 "use client";
 
+import { shortenSourcesCombined } from "../lib/document-budget";
 import { createProjectWriter, recoveryKey, clearMatchingDraft } from "../lib/project-save.mjs";
 import { observeHomepage, reportExperience } from "../lib/client-metrics";
 import { reviewDraft } from "../lib/draft-review.mjs";
@@ -1315,7 +1316,7 @@ export default function Home() {
       setAiFeedback("Choose full chapter writing, deep expansion, custom refinement, or rewrite with supervisor feedback.");
       return;
     }
-    if (!projectContext?.guideline || !projectContext?.sources?.length) {
+    if ((!projectContext?.guideline && projectContext?.guidelineProvided !== false) || !projectContext?.sources?.length) {
       setAiFeedback("Upload your department guideline and at least one project source document before writing a chapter.");
       return;
     }
@@ -1395,7 +1396,7 @@ export default function Home() {
           })),
           findings: project.findings || "",
           samplingPlan: samplingEstimate,
-          guideline: projectContext.guideline,
+          guideline: projectContext.guideline || "No guideline supplied. Follow the structure of the uploaded previous chapters.",
           sources: projectContext.sources,
           previousChapters: Object.entries(project.chapters || {})
             .filter(([chapterNumber, previousChapter]) =>
@@ -1434,6 +1435,14 @@ export default function Home() {
           throw new Error("Chapter writing took too long to respond. Please try again.");
         }
         throw new Error(`The chapter service returned an unexpected response (HTTP ${response.status}). Please try again. If it keeps happening, contact the site administrator.`);
+      }
+      if (response.status === 422 && result.partialDraft && currentDraft.current.project === project &&
+          window.confirm("This draft is too short to replace your chapter. Download the incomplete draft for review?")) {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([result.partialDraft], { type: "text/plain" }));
+        link.download = "chapter-" + currentChapter + "-incomplete.txt";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 30000);
       }
       if (!response.ok) throw new Error(result.error || "Chapter generation failed.");
       
@@ -1627,12 +1636,13 @@ export default function Home() {
 
   const setProjectType = (projectType) => persistProject({ ...project, projectType });
 
-  const searchSources = async (event) => {
+  const searchSources = async (event, crossref = false) => {
     event.preventDefault();
     setSourceSearchError("");
+    setSourceResults([]);
     setIsSearchingSources(true);
     try {
-      const response = await fetch(`/api/find-sources?q=${encodeURIComponent(sourceQuery)}`);
+      const response = await fetch(`/api/find-sources?q=${encodeURIComponent(sourceQuery)}${crossref ? "&index=crossref" : ""}`);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Source search failed.");
       setSourceResults(data.results);
@@ -1968,7 +1978,13 @@ export default function Home() {
     e.preventDefault();
     setFormError("");
     const continuingProject = projectSetupMode === "continue";
-    if (accountUser && !accountReady) {
+    if (!accountUser) {
+      setAccountMode("sign-in");
+      setIsAccountModalOpen(true);
+      setFormError("Sign in to upload your documents, then submit this form again.");
+      return;
+    }
+    if (!accountReady) {
       setFormError("Your projects have not loaded. Reload before creating a project.");
       return;
     }
@@ -2005,6 +2021,12 @@ export default function Home() {
       return;
     }
 
+    for (const file of [guidelineFile, ...sourceFiles, ...(continuingProject ? chapterFiles : [])].filter(Boolean)) {
+      if (!file.size || file.size > 4 * 1024 * 1024 || !/\.(pdf|docx|txt|md)$/i.test(file.name)) {
+        setFormError(file.name + " must be a non-empty PDF, DOCX, TXT or MD file up to 4 MB.");
+        return;
+      }
+    }
     setIsAiLoading(true);
     try {
       const fileIdentity = (file) => `${file.name}:${file.size}:${file.lastModified}`;
@@ -2016,6 +2038,11 @@ export default function Home() {
         documentForm.append("role", role);
         documentForm.append("document", file);
         const response = await fetch("/api/project-documents", { method: "POST", body: documentForm });
+        if (response.status === 401) {
+          setAccountMode("sign-in");
+          setIsAccountModalOpen(true);
+          throw new Error("Your session expired. Sign in and submit the form again.");
+        }
         const responseText = await response.text();
         let result;
         try {
@@ -2033,7 +2060,6 @@ export default function Home() {
         ? await extractDocument(guidelineFile, "guideline")
         : null;
       const sourceResults = [];
-      let totalSourceChars = 0;
       for (const file of sourceFiles) {
         const identity = fileIdentity(file);
         if (appendedSources.has(identity)) continue;
@@ -2041,24 +2067,19 @@ export default function Home() {
         const extractedSource = identity === guidelineIdentity && guidelineResult
           ? { name: file.name, content: guidelineResult.content }
           : await extractDocument(file, "source");
-        const content = extractedSource.content.slice(0, Math.max(0, 300000 - totalSourceChars));
-        totalSourceChars += content.length;
-        sourceResults.push({ ...extractedSource, content });
+        sourceResults.push(extractedSource);
       }
       const chapterResults = [];
-      let totalChapterChars = 0;
       for (const file of continuingProject ? chapterFiles : []) {
         const chapter = await extractDocument(file, "chapter");
-        const content = chapter.content.slice(0, Math.max(0, 180000 - totalChapterChars));
-        totalChapterChars += content.length;
-        chapterResults.push({ ...chapter, content });
+        chapterResults.push(chapter);
       }
       const extracted = {
         guideline: guidelineResult?.content || "",
         guidelineName: guidelineResult?.name || "Structure inferred from Chapters 1-3",
         guidelineProvided: Boolean(guidelineResult),
-        sources: sourceResults,
-        previousChapters: chapterResults.map((chapter, index) => ({ number: index + 1, ...chapter }))
+        sources: shortenSourcesCombined(sourceResults),
+        previousChapters: shortenSourcesCombined(chapterResults, 180000).map((chapter, index) => ({ number: index + 1, ...chapter }))
       };
 
       const projectContext = {
