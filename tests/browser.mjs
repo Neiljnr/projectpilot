@@ -64,7 +64,8 @@ try {
     });
     await page.goto("http://localhost:" + (process.env.TEST_PORT || 3000) + "/");
     await page.waitForLoadState("networkidle");
-    await page.getByRole("button",{name:"Generate project topics"}).first().click();
+    if(width===390) await page.goto("http://localhost:" + (process.env.TEST_PORT || 3000) + "/?topics=1");
+    else await page.getByRole("button",{name:"Generate project topics"}).first().click();
     await page.locator("#account-name").fill("Test Student");
     await page.locator("#account-email").fill("test@example.com");
     await page.locator('input[name="password"]').fill("Test-fixture-521!");

@@ -1,3 +1,4 @@
+import { support, pages } from "../lib/public-pages";
 import { guides } from "../lib/guides";
 import React from "react";
 
@@ -60,7 +61,7 @@ export default function Landing({
             </button>
           </div>
 
-          <p className="hero-capability-line">Get 3 topic ideas with objectives and research questions. No uploads needed.</p>
+          <p className="hero-capability-line">Get 3 topic ideas with objectives and research questions. No uploads needed. <a className="info-link" href="/pricing">Free beta · 25 students</a></p>
 
           {/* INTERACTIVE MOCKUP SHOWCASE */}
           <div className="hero-mockup-wrapper">
@@ -141,7 +142,7 @@ export default function Landing({
       <section className="features-section" id="features">
         <div className="container">
           <div className="section-header">
-            <div className="badge badge-violet">Early student pilot prototype</div>
+            <div className="badge badge-violet">Free beta · 25 students</div>
             <h2 className="section-title">
               A guided workspace from <span className="text-gradient">topic planning</span> to <span className="text-gradient-alt">manuscript review</span>
             </h2>
@@ -235,7 +236,7 @@ export default function Landing({
             </div>
           </div>
           <p className="visual-plan-note" style={{ marginTop: "20px", textAlign: "center" }}>
-            Today&apos;s prototype is student-first. University-wide project records, duplicate-topic checks across schools, and supervisor portals are future plans, not available pilot features.
+            Your department sets the requirements. Confirm your topic and chapter structure with your supervisor.
           </p>
         </div>
       </section>
@@ -276,7 +277,7 @@ export default function Landing({
       <section className="features-section" aria-labelledby="how-built-title">
         <div className="container">
           <div className="section-header">
-            <div className="badge badge-violet">Clear about what the prototype does</div>
+            <div className="badge badge-violet">How the workspace works</div>
             <h2 id="how-built-title" className="section-title">What uses AI, data services, and direct checks?</h2>
           </div>
           <div className="features-grid">
@@ -305,10 +306,10 @@ export default function Landing({
                 Academic Ethics First
               </div>
               <h3 style={{ fontSize: "2rem", fontWeight: "800", color: "#ffffff", marginBottom: "16px", lineHeight: "1.25" }}>
-                Committed to Research Rigor, Not Shortcut Plagiarism.
+                Your research, backed by evidence.
               </h3>
               <p style={{ color: "var(--text-secondary)", fontSize: "1rem", lineHeight: "1.7" }}>
-                ProjectPilot is an early academic planning and drafting tool. AI-generated text and references can be wrong; review every claim and citation, follow your institution&apos;s AI policy, and confirm research decisions with your supervisor.
+                AI drafts may contain errors. Verify each claim and citation, follow your institution&apos;s AI policy and discuss research decisions with your supervisor.
               </p>
             </div>
 
@@ -351,17 +352,17 @@ export default function Landing({
       <section className="container">
         <div className="cta-banner">
           <h2 style={{ fontSize: "2.4rem", fontWeight: "800", color: "#ffffff", marginBottom: "16px" }}>
-            Ready to Complete Your Final-Year Project with Confidence?
+            Free beta for 25 students
           </h2>
           <p style={{ color: "var(--text-secondary)", fontSize: "1.1rem", maxWidth: "640px", margin: "0 auto 30px" }}>
-            Start a new project or open your dashboard to continue writing.
+            ₦0 during the beta. Check availability with support before joining. <a className="info-link" href="/pricing">See features and limits</a>
           </p>
           <div style={{ display: "flex", gap: "16px", justifyContent: "center", flexWrap: "wrap" }}>
             <button
               className="btn btn-primary btn-lg"
               onClick={() => setIsNewProjectModalOpen(true)}
             >
-              Create Your Project Now (Free)
+              Create my project
             </button>
             <button
               className="btn btn-secondary btn-lg"
@@ -389,7 +390,9 @@ export default function Landing({
                 <span>ProjectPilot</span>
               </div>
               <p>
-                AI-powered academic research and dissertation companion for final-year university students across Nigeria and international institutions.
+                A research workspace for Nigerian students.
+                <br/><a className="info-link" href={support.tel}>Call {support.phone}</a>
+                <br/><a className="info-link" href={support.facebook}>Facebook · ProjectPilotNG</a>
               </p>
             </div>
 
@@ -398,14 +401,14 @@ export default function Landing({
               <ul className="footer-links">
                 <li><button className="footer-link" onClick={() => setActiveView("studio")}>Chapter Studio</button></li>
                 <li><button className="footer-link" onClick={() => setActiveView("dashboard")}>Student Dashboard</button></li>
-                <li><button className="footer-link" onClick={() => setIsNewProjectModalOpen(true)}>Topic Generator</button></li>
+                <li><button className="footer-link" onClick={startTopics}>Topic Generator</button></li>
                 <li><button className="footer-link" onClick={() => handleExportWord(3)}>Download Ch 1–3 Proposal</button></li>
                 <li><button className="footer-link" onClick={() => handleExportWord()}>Full Word .docx Export</button></li>
               </ul>
             </div>
 
             <div className="footer-col">
-              <h4>Academic Guides</h4>
+              <h4>Tools &amp; guides</h4>
               <ul className="footer-links">
                 {Object.entries(guides).map(([slug, guide]) => (
                   <li key={slug}><a className="footer-link" href={"/" + slug}>{guide.title}</a></li>
@@ -414,18 +417,15 @@ export default function Landing({
             </div>
 
             <div className="footer-col">
-              <h4>Integrity & Policies</h4>
+              <h4>Student information</h4>
               <ul className="footer-links">
-                <li><span className="footer-link">Academic Integrity Policy</span></li>
-                <li><span className="footer-link">NUC Project Guidelines</span></li>
-                <li><span className="footer-link">Privacy & NDPA Compliance</span></li>
-                <li><span className="footer-link">Supervisor Advisory Terms</span></li>
+                {Object.entries(pages).map(([key,page]) => <li key={key}><a className="footer-link" href={"/"+key}>{key === "pricing" ? "Beta pricing & limits" : page.title}</a></li>)}
               </ul>
             </div>
           </div>
 
           <div className="footer-bottom">
-            <div>© 2026 ProjectPilot Technologies Inc. All rights reserved.</div>
+            <div>© 2026 ProjectPilot All rights reserved.</div>
             <div>Built for Nigerian student project workflows.</div>
           </div>
         </div>

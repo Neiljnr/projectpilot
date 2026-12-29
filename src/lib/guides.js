@@ -1,6 +1,14 @@
 export const guides = {
+  "sample-size-calculator": {
+    title: "Sample size calculator",
+    description: "Estimate a sample from a known population with Yamane or the finite-population Cochran formula.",
+    steps: [
+      ["Example", "For 1,000 eligible students and 5% margin of error, Yamane gives 286 after rounding up."],
+      ["Check your assumptions", "Confirm the population, sampling design and likely response rate with your supervisor. Clustered samples may require a different calculation."]
+    ]
+  },
   "project-topic-generator": {
-    title: "Choose a final-year project topic",
+    title: "Project topic generator",
     description: "Turn a broad interest into a question you can answer with the time and evidence available.",
     steps: [
       ["Narrow the setting", "Start with a group you can reach. For example, narrow online learning to first-year students using the campus learning portal."],
@@ -18,7 +26,7 @@ export const guides = {
     ]
   },
   "research-methodology-generator": {
-    title: "Plan Chapter 3 methodology",
+    title: "Research methodology planner",
     description: "Connect your research questions to the data you will collect and how you will analyse it.",
     steps: [
       ["Define the population", "Specify who qualifies, where recruitment will happen and which period the study covers."],
@@ -27,7 +35,7 @@ export const guides = {
     ]
   },
   "apa-reference-generator": {
-    title: "Check APA references",
+    title: "APA 7 journal reference generator",
     description: "Review source details and match citations to your reference list before exporting.",
     steps: [
       ["Start with the original", "Copy the authors, year, title and publication details from the work itself. Keep the DOI when available."],
@@ -36,7 +44,7 @@ export const guides = {
     ]
   },
   "project-proposal-generator": {
-    title: "Prepare a project proposal",
+    title: "Project proposal outline generator",
     description: "Organise your first three chapters for a supervisor review.",
     steps: [
       ["State the problem", "Describe the local issue, the evidence that it exists and the specific question your research will address."],

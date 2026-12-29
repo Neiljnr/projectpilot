@@ -276,7 +276,7 @@ export default function ProjectSetup({
             {projectSetupMode === "continue" && (
               <div className="form-group document-upload-group">
                 <label className="form-label">Upload your existing chapters (required)</label>
-                <p className="upload-help">Choose one file for each chapter. ProjectPilot will import these into Chapters 1-3 and use them to keep the remaining chapters consistent. Use text-readable/searchable PDFs, DOCX, TXT, or Markdown files; scanned image-only PDFs are not supported. Maximum 4 MB per file.</p>
+                <p className="upload-help">Choose one file for each chapter. ProjectPilot will import these into Chapters 1-3 and use them to keep the remaining chapters consistent. Use text-readable/searchable PDFs, DOCX, TXT, or Markdown files; scanned image-only PDFs are not supported. Maximum 4 MB per file. Remove private data first. <a className="info-link" href="/data-protection" target="_blank" rel="noopener">How uploads are handled</a></p>
                 {[1, 2, 3].map((chapterNumber, index) => (
                   <div className="form-group" key={chapterNumber}>
                     <label className="form-label" htmlFor={`existing-chapter-${chapterNumber}`}>Chapter {chapterNumber}</label>

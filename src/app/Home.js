@@ -577,7 +577,13 @@ export default function Home() {
       history.replaceState(null, "", "/");
     }
     fetch("/api/page-view?path=%2F", { method: "POST", keepalive: true }).catch(() => {});
-    loadAccountProject().catch((error) => {
+    const topicEntry = new URLSearchParams(location.search).get("topics") === "1";
+    loadAccountProject().then(user => {
+      if (!topicEntry) return;
+      history.replaceState(null, "", "/");
+      if (user) openTopics();
+      else startTopics();
+    }).catch((error) => {
       if (!writer.current) restoreGuest();
       setProjectsError(error.message || "Could not load your saved projects.");
       setSaveStatus(error.message || "Could not connect to your account.");
@@ -2240,9 +2246,10 @@ export default function Home() {
               </li>
               <li>
                 <button className="nav-link" onClick={() => navigateToLandingSection("academic-integrity")}>
-                  Academic Integrity
+                  Integrity
                 </button>
               </li>
+              <li><a className="nav-link" href="/pricing">Pricing</a></li>
             </ul>
           </nav>
 

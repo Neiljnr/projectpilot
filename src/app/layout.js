@@ -14,8 +14,8 @@ export const metadata = {
   metadataBase: new URL(siteUrl),
   openGraph: { type: "website", siteName: "ProjectPilot", title: "ProjectPilot | Final-year project workspace", description: "Plan your research, draft chapters from your sources and export your manuscript." },
   twitter: { card: "summary", title: "ProjectPilot", description: "A final-year project workspace for Nigerian students." },
-  title: "ProjectPilot — AI-Powered Final-Year Project Writing Platform",
-  description: "Create source-grounded final-year project chapter drafts from your department guideline and project documents, with a 600-word minimum and reviewed project visuals.",
+  title: "ProjectPilot | Final-Year Research & Academic Workspace",
+  description: "Generate topic ideas, organise your sources and draft chapters with your department’s guidance in a research workspace for Nigerian students.",
   keywords: [
     "final year project",
     "academic research writing",
