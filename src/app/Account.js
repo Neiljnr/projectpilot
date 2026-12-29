@@ -2,6 +2,7 @@ import React from "react";
 import Modal from "./Modal";
 
 export default function Account({
+  topicsAfterAuth,
   setIsAccountModalOpen,
   setShowAccountPassword,
   accountMode,
@@ -33,7 +34,7 @@ export default function Account({
               {accountMode === "sign-up" ? "Create your account" : "Sign in to ProjectPilot"}
             </h2>
             <p style={{ color: "var(--text-secondary)", fontSize: "0.85rem", marginTop: "4px" }}>
-              Save your project and continue writing on another device.
+              {topicsAfterAuth ? "Get three project ideas for your department after signing in. No documents needed." : "Save your project and continue writing on another device."}
             </p>
           </div>
           <button

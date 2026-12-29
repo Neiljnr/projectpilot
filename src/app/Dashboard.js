@@ -2,6 +2,7 @@ import React from "react";
 import { countChapterWords } from "../lib/word-count";
 
 export default function Dashboard({
+  startTopics,
   accountUser,
   setIsNewProjectModalOpen,
   projectsError,
@@ -40,6 +41,7 @@ export default function Dashboard({
                 {accountUser ? "Projects saved to your account, including completed work." : "Your current project is saved on this device."}
               </p>
             </div>
+            <button className="btn btn-secondary btn-sm" onClick={startTopics}>Generate project topics</button>
             <button className="btn btn-primary btn-sm" onClick={() => setIsNewProjectModalOpen(true)}>
               + New Project
             </button>

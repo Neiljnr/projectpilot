@@ -23,6 +23,14 @@ try {
     await page.route("**/*", route => {
       const request = route.request();
       const {pathname} = new URL(request.url());
+      if (pathname === "/api/generate-topics") {
+        const body=request.postDataJSON();
+        assert.equal(body.department,"Economics");
+        assert.equal(body.consent,true);
+        return route.fulfill({json:{suggestions:[1,2,3].map(i=>({
+          title:"Student spending "+i,problemStatement:"Question",aim:"Investigate",objectives:["Compare"],researchQuestions:["How?"],feasibilityChecks:["Access"]
+        }))}});
+      }
       if (pathname === "/api/api-status") statusCalls.push(pathname);
       if (pathname === "/api/beta/feedback") {
         reports++;
@@ -58,6 +66,25 @@ try {
       return route.fulfill({json: {}});
     });
     await page.goto("http://localhost:" + (process.env.TEST_PORT || 3000) + "/");
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button",{name:"Generate project topics"}).first().click();
+    await page.locator("#account-name").fill("Test Student");
+    await page.locator("#account-email").fill("test@example.com");
+    await page.locator('input[name="password"]').fill("Test-fixture-521!");
+    session={user:{id:"topic-test",name:"Test Student"}};
+    await page.locator('form button[type="submit"]:visible').first().click();
+    await page.getByLabel("Academic department",{exact:true}).fill("Economics");
+    assert.equal(await page.locator("#student-name").count(),0);
+    await page.locator("#topic-interest").fill("Student spending habits");
+    await page.locator(".project-setup-modal .consent-label input").check();
+    await page.getByRole("button",{name:"Suggest 3 topic ideas"}).click();
+    await page.getByRole("button",{name:"Use this topic and continue"}).nth(1).click();
+    await page.locator("#student-name").waitFor();
+    assert.equal(await page.locator('textarea[placeholder*="Fraud Detection"]').inputValue(),"Student spending 2");
+    assert.equal(await page.getByLabel("Academic department",{exact:true}).inputValue(),"Economics");
+    assert.deepEqual(reads.splice(0), ["?include=latest"]);
+    session={user:null};
+    await page.reload();
     await page.waitForLoadState("networkidle");
     assert.equal(await page.evaluate(() => performance.getEntriesByType("resource").some(r => r.name.includes("fonts.googleapis.com"))), false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);

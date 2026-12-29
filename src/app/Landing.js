@@ -2,6 +2,7 @@ import { guides } from "../lib/guides";
 import React from "react";
 
 export default function Landing({
+  startTopics,
   setIsNewProjectModalOpen,
   navigateToLandingSection,
   setActiveView,
@@ -38,8 +39,9 @@ export default function Landing({
           </p>
 
           <div className="hero-cta-group">
+            <button className="btn btn-primary btn-lg" onClick={startTopics}>Generate project topics</button>
             <button
-              className="btn btn-primary btn-lg"
+              className="btn btn-secondary btn-lg"
               onClick={() => setIsNewProjectModalOpen(true)}
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -58,7 +60,7 @@ export default function Landing({
             </button>
           </div>
 
-          <p className="hero-capability-line">Department-guided setup <span>·</span> Student-reviewed drafts <span>·</span> Supervisor feedback tracking</p>
+          <p className="hero-capability-line">Get 3 topic ideas with objectives and research questions. No uploads needed.</p>
 
           {/* INTERACTIVE MOCKUP SHOWCASE */}
           <div className="hero-mockup-wrapper">
@@ -251,7 +253,7 @@ export default function Landing({
 
           <div className="steps-grid">
             {[
-              ["Start a project", "Use the account icon to sign in or create an account for AI help and cloud saving. Then select Start a project."],
+              ["Start a project", "Choose Generate project topics and sign up or sign in. If you already have a topic, choose Start a project."],
               ["Enter your topic", "Fill in your student and school details. Type your topic or ask for suggestions if you need ideas."],
               ["Upload your files", "Add your department guideline and at least one source. Select Launch Chapter Workspace."],
               ["Write and export", "Open Chapter 1 and draft one chapter at a time. Check the facts and citations, then export to Word or PDF for your supervisor."]

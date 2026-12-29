@@ -3,6 +3,7 @@ import Modal from "./Modal";
 import { CHAPTER_STRUCTURES } from "../lib/nigerian-format";
 
 export default function ProjectSetup({
+  topicOnly, setTopicOnly, startTopics,
   setIsNewProjectModalOpen,
   projectSetupMode,
   handleCreateProject,
@@ -51,16 +52,21 @@ export default function ProjectSetup({
   setNewCitation,
   isAiLoading
 }) {
+  const body = React.useRef(null);
+  const proceed = () => {
+    setTopicOnly(false);
+    body.current?.scrollTo(0, 0);
+  };
   return (
-    <Modal label="Project Setup" className="modal-overlay project-setup-overlay" onClick={() => setIsNewProjectModalOpen(false)}>
+    <Modal label={topicOnly ? "Generate project topics" : "Project Setup"} className="modal-overlay project-setup-overlay" onClick={() => setIsNewProjectModalOpen(false)}>
       <div className="modal-card project-setup-modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div>
             <h3 style={{ fontSize: "1.25rem", fontWeight: "700", color: "#ffffff" }}>
-              {projectSetupMode === "continue" ? "Continue an Existing Project" : "New Academic Project Setup"}
+              {topicOnly ? "Generate project topics" : projectSetupMode === "continue" ? "Continue an Existing Project" : "New Academic Project Setup"}
             </h3>
             <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginTop: "2px" }}>
-              {projectSetupMode === "continue"
+              {topicOnly ? "Get three ideas to discuss with your supervisor. You can add your documents later." : projectSetupMode === "continue"
                 ? "Import your first three chapters and the documents that supported your research."
                 : "Provide your academic details to configure your project workspace."}
             </p>
@@ -74,8 +80,8 @@ export default function ProjectSetup({
           </button>
         </div>
 
-        <form onSubmit={handleCreateProject}>
-          <div role="group" aria-label="Project setup type" style={{ display: "flex", gap: "8px", padding: "16px 24px 0" }}>
+        <form onSubmit={topicOnly ? event => { event.preventDefault(); if (!topicIdeasLoading) generateTopicIdeas(); } : handleCreateProject}>
+          {!topicOnly && <div role="group" aria-label="Project setup type" style={{ display: "flex", gap: "8px", padding: "16px 24px 0" }}>
             <button
               type="button"
               className={`btn btn-sm ${projectSetupMode === "new" ? "btn-primary" : "btn-secondary"}`}
@@ -98,8 +104,9 @@ export default function ProjectSetup({
             >
               Continue an existing project
             </button>
-          </div>
-          <div className="modal-body">
+          </div>}
+          <div className="modal-body" ref={body}>
+            {!topicOnly && selectedTopicIdea && projectSetupMode === "new" && <p className="upload-help" role="status"><strong>Selected topic</strong> · {selectedTopicIdea.title}</p>}
             <div className="form-group">
               <label className="form-label">Degree Level & Program (required)</label>
               <select
@@ -120,7 +127,7 @@ export default function ProjectSetup({
                 <label className="form-label">Academic Department (required)</label>
                 <input
                   className="form-input"
-                  value={newDept}
+                  aria-label="Academic department" maxLength={160} value={newDept}
                   onChange={(e) => { setNewDept(e.target.value); resetTopicSuggestions(); }}
                   placeholder="e.g. Computer Science, Accounting"
                   required
@@ -128,10 +135,10 @@ export default function ProjectSetup({
               </div>
 
               <div className="form-group">
-                <label className="form-label">University / Institution (required)</label>
+                <label className="form-label">University / Institution ({topicOnly ? "optional" : "required"})</label>
                 <input
                   className="form-input"
-                  value={newInstitution}
+                  aria-label="University or institution" maxLength={160} value={newInstitution}
                   onChange={(e) => { setNewInstitution(e.target.value); resetTopicSuggestions(); }}
                   placeholder="e.g. UNILAG, UI, OAU, UNN, Covenant"
                   required
@@ -139,6 +146,62 @@ export default function ProjectSetup({
               </div>
             </div>
 
+            {projectSetupMode === "new" && (
+              <section className="ai-card" aria-labelledby="topic-assistant-title">
+                <h4 id="topic-assistant-title">{topicOnly ? "What interests you?" : "Topic ideas (optional)"}</h4>
+                <p className="upload-help">Each suggestion includes an aim, objectives and research questions. Check originality and feasibility with your supervisor.</p>
+                <label className="form-label" htmlFor="topic-interest">Research interest</label>
+                <textarea
+                  id="topic-interest"
+                  className="form-textarea"
+                  rows="3"
+                  maxLength={1200}
+                  value={newTopicInterest}
+                  onChange={(event) => { setNewTopicInterest(event.target.value); resetTopicSuggestions(); }}
+                  placeholder="e.g. How mobile banking affects access to savings for small businesses in my state"
+                />
+                <label className="consent-label" style={{ margin: "10px 0" }}>
+                  <input type="checkbox" checked={topicConsent} onChange={(event) => setTopicConsent(event.target.checked)} />
+                  Send my degree, department, institution, and research interest to the AI service to generate topic ideas.
+                </label>
+                <button type="button" className="btn btn-primary" onClick={accountUser ? generateTopicIdeas : startTopics} disabled={topicIdeasLoading || (Boolean(accountUser) && (!newDept.trim() || !topicConsent || newTopicInterest.trim().length < 8))}>
+                  {!accountUser ? "Sign up or sign in for ideas" : topicIdeasLoading ? "Generating topic ideas..." : "Suggest 3 topic ideas"}
+                </button>
+                {!accountUser && <p className="upload-help" style={{ marginTop: "8px" }}>Sign in or create an account before requesting AI suggestions.</p>}
+                {topicAssistError && <p className="form-error" role="alert">{topicAssistError}</p>}
+                {topicIdeas.length > 0 && (
+                  <div style={{ display: "grid", gap: "10px", marginTop: "14px" }}>
+                    {topicIdeas.map((idea, index) => {
+                      const selected = selectedTopicIdea?.title === idea.title;
+                      return (
+                        <article key={`${idea.title}-${index}`} style={{ padding: "14px", border: `1px solid ${selected ? "rgba(16, 185, 129, 0.55)" : "rgba(148, 163, 184, 0.2)"}`, borderRadius: "10px", background: "rgba(15, 23, 42, 0.45)" }}>
+                          <h5 style={{ margin: "0 0 8px", color: "#fff" }}>{idea.title}</h5>
+                          <p style={{ margin: "4px 0", color: "var(--text-secondary)", fontSize: "0.82rem" }}><strong>Problem to investigate:</strong> {idea.problemStatement}</p>
+                          <p style={{ margin: "4px 0", color: "var(--text-secondary)", fontSize: "0.82rem" }}><strong>Aim:</strong> {idea.aim}</p>
+                          <details style={{ marginTop: "8px", color: "var(--text-muted)", fontSize: "0.82rem" }}>
+                            <summary>Objectives, questions, and feasibility checks</summary>
+                            <strong>Objectives</strong><ul>{idea.objectives.map((item, itemIndex) => <li key={`objective-${itemIndex}`}>{item}</li>)}</ul>
+                            <strong>Research questions</strong><ul>{idea.researchQuestions.map((item, itemIndex) => <li key={`question-${itemIndex}`}>{item}</li>)}</ul>
+                            <strong>Confirm with your supervisor</strong><ul>{idea.feasibilityChecks.map((item, itemIndex) => <li key={`check-${itemIndex}`}>{item}</li>)}</ul>
+                          </details>
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${selected ? "btn-secondary" : "btn-primary"}`}
+                            style={{ marginTop: "10px" }}
+                            aria-pressed={selected}
+                            onClick={() => { setSelectedTopicIdea(idea); setNewTitle(idea.title); if (topicOnly) proceed(); }}
+                          >
+                            {topicOnly ? "Use this topic and continue" : selected ? "Selected for project" : "Use this draft topic"}
+                          </button>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {!topicOnly && <>
             <div className="student-details-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "12px" }}>
               <div className="form-group">
                 <label className="form-label" htmlFor="student-name">
@@ -177,61 +240,6 @@ export default function ProjectSetup({
                 />
               </div>
             </div>
-
-            {projectSetupMode === "new" && (
-              <section className="ai-card" aria-labelledby="topic-assistant-title">
-                <h4 id="topic-assistant-title">Topic ideas (optional)</h4>
-                <p className="upload-help">Describe an area you care about. You will get draft topic options with problem statements, aims, objectives, research questions, and checks to discuss with your supervisor. Suggestions are not confirmed as novel, approved, or feasible.</p>
-                <label className="form-label" htmlFor="topic-interest">Research interest</label>
-                <textarea
-                  id="topic-interest"
-                  className="form-textarea"
-                  rows="3"
-                  maxLength={1200}
-                  value={newTopicInterest}
-                  onChange={(event) => { setNewTopicInterest(event.target.value); resetTopicSuggestions(); }}
-                  placeholder="e.g. How mobile banking affects access to savings for small businesses in my state"
-                />
-                <label className="consent-label" style={{ margin: "10px 0" }}>
-                  <input type="checkbox" checked={topicConsent} onChange={(event) => setTopicConsent(event.target.checked)} />
-                  Send my degree, department, institution, and research interest to the AI service to generate topic ideas.
-                </label>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={generateTopicIdeas} disabled={topicIdeasLoading || !topicConsent || newTopicInterest.trim().length < 8}>
-                  {topicIdeasLoading ? "Generating topic ideas..." : "Suggest 3 topic ideas"}
-                </button>
-                {!accountUser && <p className="upload-help" style={{ marginTop: "8px" }}>Sign in or create an account before requesting AI suggestions.</p>}
-                {topicAssistError && <p className="form-error" role="alert">{topicAssistError}</p>}
-                {topicIdeas.length > 0 && (
-                  <div style={{ display: "grid", gap: "10px", marginTop: "14px" }}>
-                    {topicIdeas.map((idea, index) => {
-                      const selected = selectedTopicIdea?.title === idea.title;
-                      return (
-                        <article key={`${idea.title}-${index}`} style={{ padding: "14px", border: `1px solid ${selected ? "rgba(16, 185, 129, 0.55)" : "rgba(148, 163, 184, 0.2)"}`, borderRadius: "10px", background: "rgba(15, 23, 42, 0.45)" }}>
-                          <h5 style={{ margin: "0 0 8px", color: "#fff" }}>{idea.title}</h5>
-                          <p style={{ margin: "4px 0", color: "var(--text-secondary)", fontSize: "0.82rem" }}><strong>Problem to investigate:</strong> {idea.problemStatement}</p>
-                          <p style={{ margin: "4px 0", color: "var(--text-secondary)", fontSize: "0.82rem" }}><strong>Aim:</strong> {idea.aim}</p>
-                          <details style={{ marginTop: "8px", color: "var(--text-muted)", fontSize: "0.82rem" }}>
-                            <summary>Objectives, questions, and feasibility checks</summary>
-                            <strong>Objectives</strong><ul>{idea.objectives.map((item, itemIndex) => <li key={`objective-${itemIndex}`}>{item}</li>)}</ul>
-                            <strong>Research questions</strong><ul>{idea.researchQuestions.map((item, itemIndex) => <li key={`question-${itemIndex}`}>{item}</li>)}</ul>
-                            <strong>Confirm with your supervisor</strong><ul>{idea.feasibilityChecks.map((item, itemIndex) => <li key={`check-${itemIndex}`}>{item}</li>)}</ul>
-                          </details>
-                          <button
-                            type="button"
-                            className={`btn btn-sm ${selected ? "btn-secondary" : "btn-primary"}`}
-                            style={{ marginTop: "10px" }}
-                            aria-pressed={selected}
-                            onClick={() => { setSelectedTopicIdea(idea); setNewTitle(idea.title); }}
-                          >
-                            {selected ? "Selected for project" : "Use this draft topic"}
-                          </button>
-                        </article>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-            )}
 
             <div className="student-details-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
               <div className="form-group">
@@ -368,6 +376,7 @@ export default function ProjectSetup({
                 <option value="Chicago Manual of Style">Chicago Manual of Style (17th Ed)</option>
               </select>
             </div>
+            </>}
           </div>
 
           <div className="modal-footer">
@@ -378,13 +387,13 @@ export default function ProjectSetup({
             >
               Cancel
             </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={isAiLoading}>
+            {topicOnly ? <button type="button" className="btn btn-secondary btn-sm" onClick={proceed}>I have a topic</button> : <button type="submit" className="btn btn-primary btn-sm" disabled={isAiLoading}>
               {isAiLoading
                 ? "Reading project documents..."
                 : projectSetupMode === "continue"
                   ? "Import Chapters 1-3 & Continue →"
                   : "Launch Chapter Workspace →"}
-            </button>
+            </button>}
           </div>
         </form>
       </div>

@@ -270,12 +270,15 @@ export default function Home() {
   const [newTopicInterest, setNewTopicInterest] = useState("");
   const [topicIdeas, setTopicIdeas] = useState([]);
   const [selectedTopicIdea, setSelectedTopicIdea] = useState(null);
+  const [topicOnly, setTopicOnly] = useState(false);
+  const [topicsAfterAuth, setTopicsAfterAuth] = useState(false);
+  const topicRequest = useRef(0);
   const [topicConsent, setTopicConsent] = useState(false);
   const [topicIdeasLoading, setTopicIdeasLoading] = useState(false);
   const [topicAssistError, setTopicAssistError] = useState("");
-  const [newDept, setNewDept] = useState("Computer Science");
+  const [newDept, setNewDept] = useState("");
   const [newDegree, setNewDegree] = useState("B.Sc. Final Year Project");
-  const [newInstitution, setNewInstitution] = useState("University of Lagos");
+  const [newInstitution, setNewInstitution] = useState("");
   const [newCitation, setNewCitation] = useState("APA 7th Edition");
   const [newStudentName, setNewStudentName] = useState("");
   const [newMatricNumber, setNewMatricNumber] = useState("");
@@ -478,6 +481,7 @@ export default function Home() {
       }
 
       if (accountMode === "sign-up") {
+        if (!isNewProjectModalOpen) setTopicsAfterAuth(true);
         setAccountMode("sign-in");
         setShowAccountPassword(false);
         const user = await loadAccountProject();
@@ -485,6 +489,7 @@ export default function Home() {
           setIsAccountModalOpen(false);
           setShowAccountPassword(false);
           setActiveView("dashboard");
+          if (!isNewProjectModalOpen || topicsAfterAuth) openTopics();
         } else {
           setAccountNotice("Account created. Sign in to sync your project progress.");
         }
@@ -495,6 +500,7 @@ export default function Home() {
           setShowAccountPassword(false);
           setAccountNotice("");
           setActiveView("dashboard");
+          if (topicsAfterAuth) openTopics();
         } else {
           setAccountError("Your account is not signed in yet. Please try again.");
         }
@@ -1919,7 +1925,26 @@ export default function Home() {
     setFormError("");
   };
 
+  const openTopics = () => {
+    setProjectSetupMode("new");
+    setFormError("");
+    setTopicOnly(true);
+    setIsNewProjectModalOpen(true);
+    setTopicsAfterAuth(false);
+  };
+
+  const startTopics = () => {
+    if (accountUser) return openTopics();
+    setTopicsAfterAuth(true);
+    setAccountError("");
+    setAccountNotice("");
+    setAccountMode("sign-up");
+    setIsAccountModalOpen(true);
+  };
+
   const resetTopicSuggestions = () => {
+    topicRequest.current++;
+    setTopicIdeasLoading(false);
     if (selectedTopicIdea && newTitle === selectedTopicIdea.title) setNewTitle("");
     setTopicIdeas([]);
     setSelectedTopicIdea(null);
@@ -1932,6 +1957,7 @@ export default function Home() {
       setTopicAssistError("Sign in or create an account before requesting AI topic suggestions.");
       return;
     }
+    if (!newDept.trim()) return setTopicAssistError("Enter your department first.");
     if (!topicConsent) {
       setTopicAssistError("Confirm that you want your department, institution, and research interest sent to the AI service for topic suggestions.");
       return;
@@ -1941,6 +1967,7 @@ export default function Home() {
       return;
     }
 
+    const requestId = ++topicRequest.current;
     setTopicIdeasLoading(true);
     setTopicIdeas([]);
     try {
@@ -1965,12 +1992,20 @@ export default function Home() {
       } catch {
         throw new Error(`Topic suggestions could not be read (HTTP ${response.status}). Try again.`);
       }
+      if (topicRequest.current !== requestId) return;
+      if (response.status === 401) {
+        setTopicsAfterAuth(topicOnly);
+        setAccountMode("sign-in");
+        setIsAccountModalOpen(true);
+        setTopicAssistError("Sign in again, then request your ideas.");
+        return;
+      }
       if (!response.ok) throw new Error(result.error || "Could not generate topic suggestions.");
       setTopicIdeas(result.suggestions || []);
     } catch (error) {
-      setTopicAssistError(error.message || "Could not generate topic suggestions. Check your connection and try again.");
+      if (topicRequest.current === requestId) setTopicAssistError(error.message || "Could not generate topic suggestions. Check your connection and try again.");
     } finally {
-      setTopicIdeasLoading(false);
+      if (topicRequest.current === requestId) setTopicIdeasLoading(false);
     }
   };
 
@@ -2334,7 +2369,7 @@ export default function Home() {
           VIEW 1: LANDING PAGE
          ======================================================== */}
       {activeView === "landing" && (
-        <Landing
+        <Landing startTopics={startTopics}
           setIsNewProjectModalOpen={setIsNewProjectModalOpen}
           navigateToLandingSection={navigateToLandingSection}
           setActiveView={setActiveView}
@@ -2346,7 +2381,7 @@ export default function Home() {
           VIEW 2: STUDENT DASHBOARD
          ======================================================== */}
       {activeView === "dashboard" && (
-        <Dashboard
+        <Dashboard startTopics={startTopics}
           accountUser={accountUser}
           setIsNewProjectModalOpen={setIsNewProjectModalOpen}
           projectsError={projectsError}
@@ -2479,7 +2514,10 @@ export default function Home() {
          ======================================================== */}
       {isNewProjectModalOpen && (
         <ProjectSetup
-          setIsNewProjectModalOpen={setIsNewProjectModalOpen}
+          topicOnly={topicOnly}
+          setTopicOnly={setTopicOnly}
+          startTopics={startTopics}
+          setIsNewProjectModalOpen={open => { setIsNewProjectModalOpen(open); if (!open) setTopicOnly(false); }}
           projectSetupMode={projectSetupMode}
           handleCreateProject={handleCreateProject}
           setProjectSetupMode={setProjectSetupMode}
@@ -2651,7 +2689,8 @@ export default function Home() {
 
       {isAccountModalOpen && (
         <Account
-          setIsAccountModalOpen={setIsAccountModalOpen}
+          topicsAfterAuth={topicsAfterAuth}
+          setIsAccountModalOpen={open => { setIsAccountModalOpen(open); if (!open) setTopicsAfterAuth(false); }}
           setShowAccountPassword={setShowAccountPassword}
           accountMode={accountMode}
           handleAccountSubmit={handleAccountSubmit}
