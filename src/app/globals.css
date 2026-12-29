@@ -2250,7 +2250,7 @@ body:has(dialog[open]) { overflow: hidden; }
 
 .beta-trigger { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:9px 12px; min-height:40px; color:#c7d2fe; background:#171d38; font:inherit; font-size:.84rem; font-weight:700; border:1px solid #3c4566; border-radius:12px; cursor:pointer; }
 .beta-trigger:hover { color:white; background:#303762; }
-@media(max-width:1450px) {
+@media(max-width:1150px) {
   .nav-actions .beta-trigger { padding:0; flex:0 0 40px; }
   .beta-trigger span { display:none; }
 }
@@ -2258,4 +2258,23 @@ body:has(dialog[open]) { overflow: hidden; }
   .nav-actions .nav-new-project { font-size:0; padding:0; width:38px; height:40px; }
   .nav-new-project span { font-size:0; }
   .nav-new-project span::before { content:"+"; font-size:22px; }
+}
+
+/* Navigation and feedback */
+.nav-inner .nav-links { width:fit-content; max-width:100%; margin-inline:auto; gap:4px; padding:4px; border:1px solid #ffffff12; border-radius:22px; background:#ffffff04; }
+.nav-inner .nav-link { font-family:inherit; font-weight:600; border:1px solid transparent; border-radius:18px; min-height:34px; }
+.nav-inner .nav-link.active { background:#28234e; border-color:#8473ea52; color:#ede9fe; }
+.nav-inner .nav-link:hover { background:#1a2443; color:white; }
+.nav-actions .beta-trigger { min-height:42px; background:linear-gradient(120deg,#211b47,#101d39); border:1px solid #574c91; color:#ede9fe; border-radius:14px; gap:9px; }
+.nav-actions .beta-trigger svg { color:#c4b5fd; }
+.nav-actions .beta-trigger:hover { background:#30285c; border-color:#a78bfa; }
+.nav-actions .nav-new-project { border-radius:14px; min-height:42px; }
+.nav-inner button:focus-visible { outline:2px solid #7dd3fc; outline-offset:2px; }
+@media(max-width:1150px) {
+  .nav-actions .beta-trigger span { display:none; }
+  .nav-actions .beta-trigger { padding:0; width:42px; }
+}
+@media(max-width:760px) {
+  .nav-inner .nav-links { width:100%; justify-content:space-between; padding:2px; border:0; background:none; }
+  .nav-inner .nav-link { padding:6px; font-size:.72rem; }
 }

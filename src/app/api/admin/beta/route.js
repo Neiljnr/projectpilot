@@ -1,3 +1,4 @@
+import { progressRows, totals } from "../../../../lib/progress.mjs";
 import { connection } from "next/server";
 import { getAdminAccess } from "../../../../lib/admin";
 import { getDatabase } from "../../../../lib/database";
@@ -38,9 +39,7 @@ async function handle(request) {
       sql`SELECT count(*)::int AS reports, count(*) FILTER (WHERE NOT resolved)::int AS open,
           round(avg(rating),2) AS rating,
           count(*) FILTER (WHERE NOT resolved AND details->>'critical'='true')::int AS critical FROM projectpilot_feedback`,
-      sql`SELECT key AS task, count(*) FILTER (WHERE value='Passed')::int AS passed,
-          count(*) FILTER (WHERE value='Failed')::int AS failed
-          FROM projectpilot_checklist, jsonb_each_text(tasks) GROUP BY key`,
+      progressRows(sql).then(totals),
       sql`SELECT feature, sum(requests)::int AS requests,
           coalesce(sum(requests) FILTER (WHERE status=200),0)::int AS good,
           coalesce(sum(requests) FILTER (WHERE status=429),0)::int AS throttled,

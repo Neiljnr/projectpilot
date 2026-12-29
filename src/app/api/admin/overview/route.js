@@ -1,3 +1,4 @@
+import { progressRows } from "../../../../lib/progress.mjs";
 import { connection } from "next/server";
 import { getAdminAccess, isAdminEmail } from "../../../../lib/admin";
 import { getDatabase } from "../../../../lib/database";
@@ -21,7 +22,7 @@ export async function GET() {
         return [];
       }
     };
-    const [userRows, projectRows, usageRows, activityRows, trackingRows, pageViewRows] = await Promise.all([
+    const [userRows, projectRows, usageRows, activityRows, trackingRows, pageViewRows, observed] = await Promise.all([
       sql`
         SELECT u.id::text AS "userId", u.name, u.email, u."createdAt" AS "createdAt",
           u."updatedAt"::text AS revision,
@@ -135,9 +136,11 @@ export async function GET() {
           COUNT(DISTINCT visitor_hash) FILTER (WHERE created_at >= now() - interval '30 days')::int AS "visitors30Days",
           MIN(created_at) AS "trackingStartedAt"
         FROM projectpilot_page_views
-      `)
+      `),
+      optionalQuery("feature usage", () => progressRows(sql))
     ]);
 
+    const progressByUser = new Map(observed.map(row => [row.uid, row.progress]));
     const projectsByUser = new Map();
     for (const project of projectRows) {
       const progress = project.totalChapters
@@ -174,6 +177,7 @@ export async function GET() {
       const lastActivityAt = Math.max(latestProjectUpdate, latestEvent);
       return {
         ...user,
+        progress: progressByUser.get(user.userId),
         protected: user.protected || user.userId === account.userId || isAdminEmail(user.email),
         projects,
         aiRequests,

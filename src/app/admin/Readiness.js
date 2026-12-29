@@ -7,9 +7,6 @@ export default function Readiness({data}) {
   const slow = stats.filter(r => r.feature.startsWith("LCP "));
   const throttled = stats.filter(s => s.feature.startsWith("generate-")).reduce((n,s) => n+s.throttled,0);
   const spend = Number(usage.spend);
-  const mobile = data.checks.find(row => row.task === "mobile");
-  const attempts = mobile ? mobile.passed + mobile.failed : 0;
-  const flagged = data.checks.filter(row => ["isolation","evidence","missingData","reload","offline","tabs"].includes(row.task) && row.failed);
   const tested = goals.filter(g => g.total > 0).length;
   return (
     <>
@@ -24,9 +21,6 @@ export default function Readiness({data}) {
         <strong className={g.total && !g.met ? styles.warning : undefined}>{g.total ? g.rate.toFixed(1) + "% (" + g.total + ") " + (g.met ? "Met" : "Below target") : "Awaiting data"}</strong>
       </div>)}
       <p>Export rates measure file preparation or opening print, not final saves. Browser timings are estimates. Check sample sizes and manually verify privacy, data recovery and academic quality before launch.</p>
-      <h3>Tester checks · Latest responses</h3>
-      <p>Mobile setup and editing · target 90% · {attempts ? (mobile.passed*100/attempts).toFixed(1) + "% passed across " + attempts + " testers" : "Awaiting responses"}</p>
-      {flagged.length > 0 && <p role="alert" className={styles.warning}>Review failed privacy, evidence or recovery checks before launch. See checklist results below.</p>}
       <details><summary>Devices, network and satisfaction</summary>
         <p>Connection speed classes are browser estimates. Provider names come from tester feedback.</p>
         {slow.map(r => <p key={r.feature}>{r.feature} · {r.average} ms average across {r.requests} visits</p>)}

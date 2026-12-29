@@ -16,3 +16,31 @@
 .task { padding:10px 0; border-bottom:1px solid #263350; }
 .task select { width:115px; flex-shrink:0; }
 .card [role=status] p { margin:10px 0 20px; }
+
+.card.card { max-width:540px; max-height:calc(100dvh - 40px); overflow-y:auto; overscroll-behavior:contain; background:radial-gradient(ellipse at 0 0,#241e53,transparent 320px),#0a1127; border:1px solid #423c72; border-radius:24px; box-shadow:0 28px 90px #010411aa; color:#edf2ff; }
+.bar { margin-bottom:20px; }
+.bar h2 { font-size:clamp(1.2rem,4vw,1.55rem); line-height:1.25; margin-top:6px; letter-spacing:-.04em; }
+.bar button { border-radius:50%; background:#ffffff0c; padding:0; width:38px; height:38px; font-size:22px; flex-shrink:0; }
+.kicker { font:600 .68rem monospace; letter-spacing:.14em; color:#c4b5fd; }
+.card .tabs button[aria-pressed=true] { background:#312962; box-shadow:inset 0 0 0 1px #6555ad; }
+.card form label,.rating legend { font-size:.86rem; font-weight:600; }
+.card :is(input,select,textarea) { background:#101a33; font-weight:400; border-color:#354362; min-height:44px; border-radius:12px; }
+.card :is(input,select,textarea,button,summary):focus-visible { outline:2px solid #93c5fd; outline-offset:2px; }
+.card textarea::placeholder { color:#98a7c4; }
+.rating { border:0; padding:0; margin:0; min-width:0; }
+.rating > div { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-top:9px; }
+.rating label { position:relative; cursor:pointer; }
+.rating input { position:absolute; opacity:0; inset:0; height:100%; cursor:pointer; }
+.rating span { background:#151e39; border:1px solid #344163; border-radius:13px; text-align:center; padding:9px 0; color:#b5c4e2; font-size:.73rem; }
+.rating b { display:block; color:#f1f5ff; font-size:1.08rem; }
+.rating label:hover span { border-color:#a78bfa; }
+.rating input:checked + span { background:#47318b; border-color:#b79bff; color:white; }
+.rating input:focus-visible + span { outline:2px solid #7dd3fc; }
+.card form > button { width:100%; min-height:46px; }
+.card details { padding:12px 0; border-block:1px solid #27324b; }
+.card .note { font-size:.76rem; margin:0; color:#aab9d4; }
+.summary { padding:16px; background:#151f3b; border-radius:16px; }
+.summary p { color:#becae2; font-size:.82rem; }
+.used,.pending { flex-shrink:0; font-size:.76rem; color:#a4b4cf; }
+.used { color:#6ee7b7; }
+.task { font-size:.83rem; }

@@ -1,5 +1,6 @@
 "use client";
 
+import { tasks } from "../../lib/beta.mjs";
 import { useCallback, useEffect, useState } from "react";
 import styles from "./admin.module.css";
 import ManageAccount from "./ManageAccount";
@@ -181,6 +182,11 @@ export default function AdminDashboard() {
                       <td>
                         <strong>{user.name || "Unnamed account"}</strong>
                         <span className={styles.secondaryText}>{user.email}</span>
+                        {user.progress && <details style={{marginTop:8,whiteSpace:"normal"}}>
+                          <summary style={{cursor:"pointer",color:"#a5b4fc"}}>Activity · {Object.keys(tasks).filter(k=>user.progress[k]).length} of {Object.keys(tasks).length}</summary>
+                          {Object.entries(tasks).map(([key,title]) => <div key={key} style={{marginTop:5,color:user.progress[key]?"#6ee7b7":"#94a3b8"}}>{user.progress[key]?"✓":"–"} {title}</div>)}
+                          <small>– No activity recorded</small>
+                        </details>}
                         <div className={styles.accountRow}>
                           {user.protected ? <span>Protected admin</span> : <>
                             <span className={user.suspended ? styles.warning : undefined}>

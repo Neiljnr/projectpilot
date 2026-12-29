@@ -11,10 +11,11 @@ try {
     if (await fetch(origin+"/favicon.ico").catch(() => null)) break;
     await wait(250);
   }
-  for (const [path, method] of [["admin/accounts","POST"],["admin/beta","GET"],["admin/beta?id=1","GET"],["admin/beta?id=1","PATCH"],["beta/checklist","GET"],["beta/checklist","PATCH"]]) {
+  for (const [path, method] of [["admin/accounts","POST"],["admin/beta","GET"],["admin/beta?id=1","GET"],["admin/beta?id=1","PATCH"],["beta/checklist","GET"]]) {
     const res = await fetch(origin+"/api/"+path,{method});
     assert.equal(res.status,401,method+" "+path+" "+res.status);
   }
+  assert.equal((await fetch(origin+"/api/beta/checklist",{method:"PATCH"})).status,405);
   const feedback = origin + "/api/beta/feedback";
   assert.equal((await fetch(feedback,{method:"POST"})).status,403);
   assert.equal((await fetch(feedback,{method:"POST",headers:{"x-projectpilot":"feedback"},body:new FormData()})).status,400);

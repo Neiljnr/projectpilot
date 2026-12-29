@@ -1,5 +1,5 @@
 import { shortenSourcesCombined } from "../../../lib/document-budget";
-import { measure } from "../../../lib/measure";
+import { measure, observeFeature } from "../../../lib/measure";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -98,6 +98,7 @@ async function handlePOST(request) {
       const documentValue = formData.get("document");
       const file = documentValue instanceof File ? documentValue : null;
       const extractedDocument = await extractSingleDocument(file, String(formData.get("role") || ""));
+      if (formData.get("role") !== "chapter") observeFeature(account.userId, formData.get("role") === "source" ? "sources" : "guideline");
       return Response.json(extractedDocument, { headers: { "Cache-Control": "no-store" } });
     }
     if (mode !== null && mode !== "new" && mode !== "continue") {

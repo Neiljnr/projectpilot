@@ -56,11 +56,11 @@ export default function BetaReports({refresh}) {
           <thead><tr>{["Operation","Requests","Errors","4xx","5xx","Error codes","Average","Slowest"].map(h => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>{data.stats.filter(s => !s.feature.startsWith("LCP ") && !s.feature.endsWith(" preparation")).map(s => <tr key={s.feature}><td>{s.feature}</td><td>{s.requests}</td><td>{s.errors}</td><td>{s.rejected}</td><td>{s.failures}</td><td>{s.codes?.join(", ") || "—"}</td><td>{s.average} ms</td><td>{s.slowest} ms</td></tr>)}</tbody>
         </table></div> : <p>No measured requests yet.</p>}
-        <details><summary>Checklist results by task</summary>
-          <p>Latest results from signed-in testers. Guest checklists stay on their devices.</p>
+        <details><summary>Feature usage by account · All time</summary>
+          <p>Each account counts once per action. A request shows an attempt. Saved chapters include imported work. Review quality and failed requests separately.</p>
           {Object.entries(tasks).map(([task,title]) => {
             const counts = data.checks.find(c => c.task === task);
-            return <div className={styles.result} key={task}><span>{title}</span><span>{counts?.passed || 0} passed · {counts?.failed || 0} failed</span></div>;
+            return <div className={styles.result} key={task}><span>{title}</span><span>{counts?.used || 0} accounts</span></div>;
           })}
         </details>
         <h3>Tester feedback</h3>

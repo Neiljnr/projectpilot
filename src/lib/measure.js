@@ -34,3 +34,17 @@ export function recordMetric(feature,status,ms) {
     }
   });
 }
+
+export function observeFeature(user, task) {
+  if (!user || !["guideline","sources","word","pdf"].includes(task)) return;
+  after(async () => {
+    try {
+      const data = JSON.stringify({[task]:"observed"});
+      await getDatabase()`
+        INSERT INTO projectpilot_checklist AS c (user_id,tasks)
+        VALUES (${user},${data}::jsonb)
+        ON CONFLICT (user_id) DO UPDATE SET tasks=c.tasks || excluded.tasks, updated_at=now()
+        WHERE NOT c.tasks @> excluded.tasks`;
+    } catch { console.warn("Feature tracking unavailable", task); }
+  });
+}

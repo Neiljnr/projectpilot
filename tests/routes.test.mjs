@@ -8,7 +8,7 @@ import {Document, Paragraph, Packer} from "docx";
 // Only replace services for these imports in the isolated Node test process.
 const fake = {
   gemini: "export const GEMINI_TEXT_MODEL='test',executeWithKeyRotation=fn=>fn({interactions:{create:globalThis.services.generate}});",
-  measure: "export const measure = (_,fn)=>fn, recordMetric=()=>{};",
+  measure: "export const measure = (_,fn)=>fn, observeFeature=()=>{}, recordMetric=()=>{};",
   database: "export const getDatabase=()=>globalThis.services.sql;",
   activity: "export const recordAiRequest=async()=>{}, recordProjectActivity=async()=>{}, recordCurrentAccountActivity=async()=>{};",
   admin: "export const hasAdminConfiguration=()=>true,isAdminUser=()=>false,isAdminEmailAuthorized=async()=>false;",
