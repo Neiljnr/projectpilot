@@ -1,4 +1,5 @@
-import { pages, support } from "../../lib/public-pages";
+import ContactLinks from "../ContactLinks";
+import { pages } from "../../lib/public-pages";
 import Tool from "./Tool";
 import { notFound } from "next/navigation";
 import { guides } from "../../lib/guides";
@@ -33,8 +34,7 @@ export default async function Guide({ params }) {
       <p>{description}</p>
       {Object.hasOwn(guides,url.slice(1)) && <Tool slug={url.slice(1)}/>}
       {["/contact","/pricing","/privacy"].includes(url) && <div className="guide-actions">
-        <a className="btn btn-primary" href={support.tel}>Call {support.phone}</a>
-        <a className="btn btn-secondary" href={support.facebook}>Facebook · ProjectPilotNG</a>
+        <ContactLinks/>
       </div>}
       {steps.map(([heading, body]) => (
         <section key={heading}><h2>{heading}</h2><p>{body}</p></section>

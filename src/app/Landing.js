@@ -1,4 +1,5 @@
-import { support, pages } from "../lib/public-pages";
+import ContactLinks from "./ContactLinks";
+import { pages } from "../lib/public-pages";
 import { guides } from "../lib/guides";
 import React from "react";
 
@@ -375,58 +376,52 @@ export default function Landing({
       </section>
 
       {/* FOOTER */}
-      <footer className="footer">
+      <footer className="pilot-foot">
         <div className="container">
-          <div className="footer-grid">
-            <div className="footer-brand">
-              <div className="logo-brand">
-                <div className="logo-icon">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.4">
-                    <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"></path>
-                    <path d="M6 6h10"></path>
-                    <path d="M6 10h10"></path>
-                  </svg>
-                </div>
-                <span>ProjectPilot</span>
-              </div>
-              <p>
-                A research workspace for Nigerian students.
-                <br/><a className="info-link" href={support.tel}>Call {support.phone}</a>
-                <br/><a className="info-link" href={support.facebook}>Facebook · ProjectPilotNG</a>
-              </p>
+          <div className="pilot-intro">
+            <div>
+              <a href="/" className="pilot-logo"><span>Project<b>Pilot</b></span></a>
+              <p>A research workspace for Nigerian students.</p>
             </div>
-
-            <div className="footer-col">
-              <h4>Product</h4>
-              <ul className="footer-links">
-                <li><button className="footer-link" onClick={() => setActiveView("studio")}>Chapter Studio</button></li>
-                <li><button className="footer-link" onClick={() => setActiveView("dashboard")}>Student Dashboard</button></li>
-                <li><button className="footer-link" onClick={startTopics}>Topic Generator</button></li>
-                <li><button className="footer-link" onClick={() => handleExportWord(3)}>Download Ch 1–3 Proposal</button></li>
-                <li><button className="footer-link" onClick={() => handleExportWord()}>Full Word .docx Export</button></li>
+            <ContactLinks/>
+          </div>
+          <div className="pilot-columns">
+            <div>
+              <h4>Workspace</h4>
+              <ul className="pilot-list">
+                <li><button className="pilot-item" onClick={() => setActiveView("studio")}>Chapter Studio</button></li>
+                <li><button className="pilot-item" onClick={() => setActiveView("dashboard")}>Student Dashboard</button></li>
+                <li><button className="pilot-item" onClick={startTopics}>Topic Generator</button></li>
+                <li><button className="pilot-item" onClick={() => handleExportWord(3)}>Download proposal</button></li>
+                <li><button className="pilot-item" onClick={() => handleExportWord()}>Export to Word</button></li>
               </ul>
             </div>
 
-            <div className="footer-col">
+            <div className="pilot-column">
               <h4>Tools &amp; guides</h4>
-              <ul className="footer-links">
+              <ul className="pilot-list">
                 {Object.entries(guides).map(([slug, guide]) => (
-                  <li key={slug}><a className="footer-link" href={"/" + slug}>{guide.title}</a></li>
+                  <li key={slug}><a className="pilot-item" href={"/" + slug}>{guide.title}</a></li>
                 ))}
               </ul>
             </div>
 
-            <div className="footer-col">
-              <h4>Student information</h4>
-              <ul className="footer-links">
-                {Object.entries(pages).map(([key,page]) => <li key={key}><a className="footer-link" href={"/"+key}>{key === "pricing" ? "Beta pricing & limits" : page.title}</a></li>)}
+            <div className="pilot-column">
+              <h4>ProjectPilot</h4>
+              <ul className="pilot-list">
+                {["about","pricing","faq","contact"].map(key => <li key={key}><a className="pilot-item" href={"/"+key}>{key==="pricing" ? "Beta pricing & limits" : pages[key].title}</a></li>)}
+              </ul>
+            </div>
+            <div>
+              <h4>Trust &amp; policies</h4>
+              <ul className="pilot-list">
+                {["academic-integrity","responsible-ai","privacy","data-protection","cookies","terms"].map(key => <li key={key}><a className="pilot-item" href={"/"+key}>{pages[key].title}</a></li>)}
               </ul>
             </div>
           </div>
-
-          <div className="footer-bottom">
-            <div>© 2026 ProjectPilot All rights reserved.</div>
-            <div>Built for Nigerian student project workflows.</div>
+          <div className="pilot-base">
+            <span>© 2026 ProjectPilot. All rights reserved.</span>
+            <button className="pilot-item" onClick={() => window.scrollTo(0,0)}>Back to top ↑</button>
           </div>
         </div>
       </footer>
