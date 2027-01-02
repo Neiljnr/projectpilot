@@ -18,9 +18,10 @@ WITH observed AS (
   UNION ALL
   SELECT user_id, k FROM projectpilot_projects CROSS JOIN LATERAL unnest(ARRAY[
     'create',
+    CASE WHEN jsonb_path_exists(project, '$.chapters.* ? (@.aiDraftSaved == true)') THEN 'retained' END,
     CASE WHEN length(trim(project #>> '{projectContext,guideline}'))>0 THEN 'guideline' END,
     CASE WHEN project #>> '{projectContext,sources,0,content}' <> '' THEN 'sources' END,
-    CASE WHEN project #>> '{topicPlan,title}' <> '' THEN 'topic' END,
+    CASE WHEN project #>> '{topicPlan,title}' <> '' THEN 'selected' END,
     CASE WHEN completed_at IS NOT NULL THEN 'complete' END,
     ${[1,2,3,4,5].map(n=>`CASE WHEN length(trim(project #>> '{chapters,${n},content}'))>0 THEN 'chapter${n}' END`).join(",")}
   ]) AS k WHERE ($1::text IS NULL OR user_id=$1)

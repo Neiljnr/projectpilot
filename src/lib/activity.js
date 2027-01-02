@@ -1,3 +1,4 @@
+import { trace } from "./trace.mjs";
 import { getDatabase } from "./database";
 import { getAuth } from "./auth/server";
 
@@ -108,6 +109,8 @@ export async function recordAiRequest({
 }) {
   const totals = getUsageTotals(usage);
   const estimatedCost = estimateGeminiCost(model, usage);
+  const ctx=trace.getStore();
+  if(ctx) ctx.cost += Number(estimatedCost || 0);
   const safeProjectId =
     typeof projectId === "string" && projectId.length > 0 && projectId.length <= 100
       ? projectId

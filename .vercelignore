@@ -1,0 +1,11 @@
+node_modules/
+.next/
+output/
+scratch/
+tests/
+migrations/
+.github/
+.env*
+AGENTS.md
+README.md
+*.log

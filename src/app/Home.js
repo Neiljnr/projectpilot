@@ -1510,6 +1510,7 @@ export default function Home() {
           [currentChapter]: {
             ...project.chapters[currentChapter],
             content: finalDraftContent,
+            aiDraftSaved: true,
             progress: Math.max(project.chapters[currentChapter]?.progress || 0, Math.min(100, Math.round((generatedWordCount / 1800) * 100)))
           }
         }

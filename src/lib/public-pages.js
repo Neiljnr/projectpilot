@@ -7,7 +7,7 @@ export const support = {
 export const pages = {
   pricing: {
     title: "Free beta for 25 students",
-    description: "₦0 during the beta. We’re inviting 25 final-year students to try ProjectPilot and help shape it. Contact support to check availability.",
+    description: "₦0 during the beta. We’re inviting 25 final-year students to try ProjectPilot and help shape it. New accounts join the waiting list for AI access. Contact support to check availability.",
     steps: [
       ["What can I use?", "Explore topic ideas, organise research materials, draft and revise chapters, track supervisor comments and prepare Word or PDF exports. Sign in for AI tools and cloud saving."],
       ["What are the limits?", "Use up to three supporting documents per project, plus a separate department guideline. Each file can be up to 4 MB. To continue an existing project, import one file for each of Chapters 1–3. AI requests depend on service capacity and may be temporarily limited."],

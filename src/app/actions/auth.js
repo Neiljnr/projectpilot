@@ -39,7 +39,7 @@ export async function getAccountSession() {
 export async function registerAccount(formData) {
   const start = performance.now();
   const result = await registerAccountInternal(formData);
-  recordMetric("Registration", result.error ? 400 : 200, Math.round(performance.now()-start));
+  recordMetric("Registration", result.error ? (result.status || 400) : 200, Math.round(performance.now()-start));
   return result;
 }
 
@@ -57,21 +57,23 @@ async function registerAccountInternal(formData) {
   }
 
   try {
+    const [policy]=await getDatabase()`SELECT paused FROM projectpilot_controls WHERE id=1`;
+    if(policy?.paused) return {status:403,error:"Registration is paused. Existing users can still sign in."};
     const { error } = await getAuth().signUp.email({ name, email, password });
-    if (error) return { error: error.message || "Could not create your account." };
+    if (error) return { status:Number(error.status)>=500?503:400,error: error.message || "Could not create your account." };
 
     await recordCurrentAccountActivity("account_created");
     return { success: true };
   } catch (error) {
     console.error("Could not create the account:", error);
-    return { error: error.message || "Could not create your account." };
+    return { status:503,error: error.message || "Could not create your account." };
   }
 }
 
 export async function signInAccount(formData) {
   const start = performance.now();
   const result = await signInAccountInternal(formData);
-  recordMetric("Sign in", result.error ? 400 : 200, Math.round(performance.now()-start));
+  recordMetric("Sign in", result.error ? (result.status || 400) : 200, Math.round(performance.now()-start));
   return result;
 }
 
@@ -86,13 +88,13 @@ async function signInAccountInternal(formData) {
 
   try {
     const { error } = await getAuth().signIn.email({ email, password });
-    if (error) return { error: error.message || "Could not sign in." };
+    if (error) return { status:Number(error.status)>=500?503:401,error: error.message || "Could not sign in." };
 
     await recordCurrentAccountActivity("account_signed_in");
     return { success: true };
   } catch (error) {
     console.error("Could not sign in:", error);
-    return { error: error.message || "Could not sign in." };
+    return { status:503,error: error.message || "Could not sign in." };
   }
 }
 

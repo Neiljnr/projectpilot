@@ -60,3 +60,36 @@ test("progress ignores manual ratings, isolates accounts and counts each feature
     assert.equal(counts.find(c=>c.task==="register").used,2);
   } finally { await db.close(); }
 });
+
+test("beta seat limit, expiry and deletion preserve the cohort",async()=>{
+ const {PGlite}=await import("@electric-sql/pglite");
+ const {readFileSync}=await import("node:fs");
+ const db=new PGlite();
+ try{
+  await db.exec('CREATE SCHEMA neon_auth;CREATE TABLE neon_auth."user"(id uuid PRIMARY KEY);INSERT INTO neon_auth."user" VALUES (gen_random_uuid()),(gen_random_uuid());');
+  const migration=readFileSync("migrations/0007-operations.sql","utf8");
+  await db.exec(migration);
+  await db.exec(migration);
+  await db.exec("UPDATE projectpilot_controls SET capacity=1");
+  const [a,b]=(await db.query('SELECT id FROM neon_auth."user"')).rows;
+  const set=async(user,role)=>(await db.query("SELECT projectpilot_assign($1,$2,NULL) AS result",[user.id,role])).rows[0].result;
+  assert.equal(await set(a,"beta"),"beta");
+  assert.equal(await set(b,"beta"),"full");
+  await db.exec("UPDATE projectpilot_members SET expires=now()-interval '1 day'");
+  assert.equal(await set(b,"beta"),"beta");
+  assert.equal(await set(a,"internal"),"internal");
+  await db.query('DELETE FROM neon_auth."user" WHERE id=$1',[b.id]);
+  assert.equal(await set(a,"beta"),"beta");
+ }finally{await db.close();}
+});
+test("reports separate recorded calls from outcomes and exclude staff",async()=>{
+ const {metrics,exportData}=await import("../src/lib/operations.mjs");
+ const data={users:["a","b","c"].map(userId=>({userId,projects:[],protected:userId==="a"}))};
+ const ops={members:[{id:"b",category:"beta"},{id:"c",category:"internal"}],config:{},usage:{spend:0},daily:[],errors:[],
+ events:["a","b","c"].map(id=>({id,feature:"generate-chapter POST",status:422,n:1,cost:0.01,retries:1}))};
+ const m=metrics(data,ops);
+ assert.equal(m.students.length,1);
+ assert.equal(Object.fromEntries(m.rows)["Successful API responses"],0);
+ assert.equal(Object.fromEntries(m.rows)["Unsuccessful responses"],1);
+ assert.ok(exportData([["=test"]],false).includes("'=test"));
+});

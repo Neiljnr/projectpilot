@@ -62,7 +62,7 @@ export default function Landing({
             </button>
           </div>
 
-          <p className="hero-capability-line">Get 3 topic ideas with objectives and research questions. No uploads needed. <a className="info-link" href="/pricing">Free beta · 25 students</a></p>
+          <p className="hero-capability-line">Get 3 topic ideas with objectives and research questions. AI access requires beta approval. <a className="info-link" href="/pricing">Free beta · 25 students</a></p>
 
           {/* INTERACTIVE MOCKUP SHOWCASE */}
           <div className="hero-mockup-wrapper">

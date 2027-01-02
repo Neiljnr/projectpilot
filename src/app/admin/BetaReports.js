@@ -13,6 +13,7 @@ export default function BetaReports({refresh}) {
     const controller = new AbortController();
     setError("");
     setBusy(true);
+    setData(null);
     fetch("/api/admin/beta?offset=" + offset, {cache:"no-store",signal:controller.signal})
       .then(async response => {
         const body = await response.json();
@@ -43,28 +44,29 @@ export default function BetaReports({refresh}) {
     <section className={styles.panel} aria-label="Beta testing">
       <div className={styles.panelHeader}>
         <div><h2>Beta testing</h2>
-          {data && <p>{data.summary.open} open · {data.summary.reports} reports · {data.summary.rating ? data.summary.rating + "/5 average rating" : "No ratings yet"}</p>}
+          {data && !data.unavailable?.includes("ratings") && <p>{data.summary.open} open · {data.summary.reports} reports · {data.summary.rating ? data.summary.rating + "/5 average rating" : "No ratings yet"}</p>}
         </div>
       </div>
       {error && <p role="alert" className={styles.error}>{error}</p>}
       {busy && <p role="status">Updating reports…</p>}
       {data && <div className={styles.beta}>
+        {data.unavailable?.length>0 && <p role="alert">Unavailable reports · {data.unavailable.join(", ")}. Missing values are unknown.</p>}
         <Readiness data={data} />
         <h3>API performance · Last 7 days</h3>
-        <p>Unsuccessful generation requests · {failed}. Times cover server processing. 4xx includes validation, sign-in and rate limits. 5xx covers server and provider failures. Token and cost totals above cover all time.</p>
+        <p>Unsuccessful generation requests · {data.unavailable?.includes("request statistics")?"Unknown":failed}. Times cover server processing. 4xx includes validation, sign-in and rate limits. 5xx covers server and provider failures. Token and cost totals above cover all time.</p>
         {data.stats.length ? <div className={styles.tableWrap}><table className={styles.userTable}>
-          <thead><tr>{["Operation","Requests","Errors","4xx","5xx","Error codes","Average","Slowest"].map(h => <th key={h}>{h}</th>)}</tr></thead>
-          <tbody>{data.stats.filter(s => !s.feature.startsWith("LCP ") && !s.feature.endsWith(" preparation")).map(s => <tr key={s.feature}><td>{s.feature}</td><td>{s.requests}</td><td>{s.errors}</td><td>{s.rejected}</td><td>{s.failures}</td><td>{s.codes?.join(", ") || "—"}</td><td>{s.average} ms</td><td>{s.slowest} ms</td></tr>)}</tbody>
+          <thead><tr>{["Operation","Requests","Errors","4xx","5xx","Error codes","Last error hour","Average","Slowest"].map(h => <th key={h}>{h}</th>)}</tr></thead>
+          <tbody>{data.stats.filter(s => !s.feature.startsWith("LCP ") && !s.feature.endsWith(" preparation")).map(s => <tr key={s.feature}><td>{s.feature}</td><td>{s.requests}</td><td>{s.errors}</td><td>{s.rejected}</td><td>{s.failures}</td><td>{s.codes?.join(", ") || "—"}</td><td>{s.lastError ? new Date(s.lastError).toLocaleString() : "—"}</td><td>{s.average} ms</td><td>{s.slowest} ms</td></tr>)}</tbody>
         </table></div> : <p>No measured requests yet.</p>}
         <details><summary>Feature usage by account · All time</summary>
           <p>Each account counts once per action. A request shows an attempt. Saved chapters include imported work. Review quality and failed requests separately.</p>
           {Object.entries(tasks).map(([task,title]) => {
             const counts = data.checks.find(c => c.task === task);
-            return <div className={styles.result} key={task}><span>{title}</span><span>{counts?.used || 0} accounts</span></div>;
+            return <div className={styles.result} key={task}><span>{title}</span><span>{counts?.used ?? "—"} accounts</span></div>;
           })}
         </details>
         <h3>Tester feedback</h3>
-        {!data.reports.length && <p>No reports on this page.</p>}
+        {!data.unavailable?.includes("feedback") && !data.reports.length && <p>No reports on this page.</p>}
         {data.reports.map(report => {
           const d = report.details;
           return <details key={report.id}>

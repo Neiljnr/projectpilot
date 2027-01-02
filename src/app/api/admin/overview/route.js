@@ -102,6 +102,7 @@ export async function GET() {
           (COUNT(*) FILTER (
             WHERE event_type = 'ai_request' AND estimated_cost_usd IS NULL
           ))::int AS "unpricedRequests",
+          MAX(created_at) FILTER (WHERE event_type='ai_request') AS "lastAiAt",
           MAX(created_at) AS "lastEventAt"
         FROM projectpilot_activity
         GROUP BY user_id
@@ -177,6 +178,7 @@ export async function GET() {
       const lastActivityAt = Math.max(latestProjectUpdate, latestEvent);
       return {
         ...user,
+        active30: Math.max(latestProjectUpdate,Date.parse(usage.lastAiAt)||0) >= Date.now()-30*86400000,
         progress: progressByUser.get(user.userId),
         protected: user.protected || user.userId === account.userId || isAdminEmail(user.email),
         projects,
@@ -208,7 +210,7 @@ export async function GET() {
       };
     });
 
-    const now = Date.now();
+
     const total = (key) => users.reduce((sum, user) => sum + (Number(user[key]) || 0), 0);
     const totalAiRequests = total("aiRequests");
     const totalPricedRequests = total("pricedRequests");
@@ -218,6 +220,7 @@ export async function GET() {
     const totalStudentKeyPricedRequests = total("studentKeyPricedRequests");
     return Response.json(
       {
+        asOf:new Date().toISOString(),
         summary: {
           totalUsers: users.length,
           totalPageViews: Number(pageViewRows[0]?.totalViews || 0),
@@ -225,7 +228,7 @@ export async function GET() {
           pageViews30Days: Number(pageViewRows[0]?.views30Days || 0),
           visitors30Days: Number(pageViewRows[0]?.visitors30Days || 0),
           activeUsers30Days: users.filter(
-            (user) => user.lastActivityAt && now - Date.parse(user.lastActivityAt) <= 30 * 24 * 60 * 60 * 1000
+            user => user.active30
           ).length,
           totalProjects: projectRows.length,
           completedProjects: projectRows.filter((project) => project.completedAt).length,

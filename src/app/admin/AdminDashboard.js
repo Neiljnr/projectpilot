@@ -47,6 +47,7 @@ function activityLabel(activity) {
   return "Platform activity";
 }
 
+import Operations from "./Operations";
 import BetaReports from "./BetaReports";
 
 export default function AdminDashboard() {
@@ -55,14 +56,16 @@ export default function AdminDashboard() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [sort,setSort]=useState("created");
   const [search, setSearch] = useState("");
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch("/api/admin/overview", { cache: "no-store" });
+      const response = await fetch("/api/admin/overview", { cache: "no-store",signal:AbortSignal.timeout(20000) });
       const result = await response.json();
+      if ([401,403].includes(response.status)) {setSelected(null);setData(null);}
       if (!response.ok) throw new Error(result.error || "Could not load the dashboard.");
       setData(result);
     } catch (loadError) {
@@ -76,14 +79,19 @@ export default function AdminDashboard() {
     loadDashboard();
   }, [loadDashboard]);
 
+  useEffect(()=>{
+    const timer=setInterval(()=>{if(!document.hidden&&!selected&&!loading&&!document.querySelector("form:focus-within")&&!document.querySelector("#reports textarea")?.value) loadDashboard();},300000);
+    return ()=>clearInterval(timer);
+  },[selected,loading,loadDashboard]);
   const visibleUsers = (data?.users || []).filter((user) => {
     const query = search.trim().toLowerCase();
     return !query || `${user.name || ""} ${user.email || ""}`.toLowerCase().includes(query);
-  });
+  }).sort((a,b)=>sort==="usage"?b.aiRequests-a.aiRequests:sort==="activity"?(Date.parse(b.lastActivityAt)||0)-(Date.parse(a.lastActivityAt)||0):0);
   const summary = data?.summary;
+  const missing = label=>data?.warnings?.includes(label);
 
   return (
-    <main className={styles.page}>
+    <main id="overview" className={styles.page}>
       <div className={styles.shell}>
         <header className={styles.header}>
           <div>
@@ -98,6 +106,8 @@ export default function AdminDashboard() {
             </button>
           </div>
         </header>
+        <nav className={styles.jump}>{Object.entries({overview:"Overview",accounts:"Students & projects",analytics:"Analytics",cohort:"Beta access",reports:"Finance & reports",health:"Alerts",feedback:"Feedback",history:"History"}).map(([id,title])=><a key={id} href={"#"+id}>{title}</a>)}</nav>
+        {data && <p role="status">{error?"Outdated figures · last successful update":"Updated"} {new Date(data.asOf).toLocaleString()} · All accounts unless specified</p>}
 
         <div className={styles.notice}>
           <span className={styles.noticeDot} />
@@ -120,34 +130,37 @@ export default function AdminDashboard() {
             <span className={styles.noticeDot} />
             <p>
               Registered accounts loaded, but some optional dashboard data is unavailable: {data.warnings.join(", ")}.
-              Apply the corresponding database migrations to restore those metrics.
+              Affected totals may be incomplete. Check the connection and database schema.
             </p>
           </div>
         )}
 
         <section className={styles.metrics} aria-label="Platform metrics">
           <Metric label="Registered accounts" value={summary?.totalUsers ?? "—"} detail="All accounts" />
-          <Metric label="Page visits" value={summary?.totalPageViews ?? "—"} detail={`${summary?.uniqueVisitors ?? 0} unique visitors`} />
-          <Metric label="Visits in 30 days" value={summary?.pageViews30Days ?? "—"} detail={`${summary?.visitors30Days ?? 0} unique visitors`} />
-          <Metric label="Active accounts" value={summary?.activeUsers30Days ?? "—"} detail="Saved or AI activity in 30 days" />
-          <Metric label="Saved projects" value={summary?.totalProjects ?? "—"} detail={`${summary?.completedProjects ?? 0} marked complete`} />
-          <Metric label="Successful AI requests" value={summary?.aiRequests ?? "—"} detail={`${Number(summary?.inputTokens || 0).toLocaleString()} input · ${Number(summary?.outputTokens || 0).toLocaleString()} output tokens`} />
+          {!missing("page visit data") && <Metric label="Page visits" value={summary?.totalPageViews ?? "—"} detail={`${summary?.uniqueVisitors ?? 0} unique visitors`} />}
+          {!missing("page visit data") && <Metric label="Visits in 30 days" value={summary?.pageViews30Days ?? "—"} detail={`${summary?.visitors30Days ?? 0} unique visitors`} />}
+          <Metric label="Active accounts" value={missing("usage data")||missing("project data")?"—":summary?.activeUsers30Days ?? "—"} detail="Saved or AI activity in 30 days" />
+          {!missing("project data") && <Metric label="Saved projects" value={summary?.totalProjects ?? "—"} detail={`${summary?.completedProjects ?? 0} marked complete`} />}
+          {!missing("usage data") && <><Metric label="Recorded AI calls" value={summary?.aiRequests ?? "—"} detail={`${Number(summary?.inputTokens || 0).toLocaleString()} input · ${Number(summary?.outputTokens || 0).toLocaleString()} output tokens`} />
           <Metric label="Estimated provider cost" value={summary ? formatEstimate(summary.estimatedCostUsd) : "—"} detail={`${formatEstimate(summary?.platformCostUsd)} platform keys · ${formatEstimate(summary?.studentKeyCostUsd)} student keys`} />
+        </>}
         </section>
 
-        {data && <BetaReports refresh={data} />}
+        {data && !error && <Operations data={data} reload={loadDashboard}/> }
+        <div id="feedback">{data && !error && <BetaReports refresh={data} />}</div>
         {summary?.unpricedRequests > 0 && (
           <p className={styles.unpricedNote}>
-            {summary.unpricedRequests} successful AI request{summary.unpricedRequests === 1 ? "" : "s"} had no supported usage-based price estimate.
+            {summary.unpricedRequests} AI call{summary.unpricedRequests === 1 ? "" : "s"} had no supported usage-based price estimate.
           </p>
         )}
 
-        <section className={styles.panel}>
+        <section id="accounts" className={styles.panel}>
           <div className={styles.panelHeader}>
             <div>
               <h2>Users and project progress</h2>
               <p>Progress is based on saved chapters containing text.</p>
             </div>
+            <select className={styles.order} aria-label="Sort accounts" value={sort} onChange={e=>setSort(e.target.value)}><option value="created">Newest accounts</option><option value="usage">Most AI calls</option><option value="activity">Latest activity</option></select>
             <label className={styles.search}>
               <span className={styles.visuallyHidden}>Search users</span>
               <input
@@ -170,7 +183,7 @@ export default function AdminDashboard() {
                   <tr>
                     <th>Account</th>
                     <th>Projects / stage</th>
-                    <th>AI requests</th>
+                    <th>AI calls</th>
                     <th>Tokens in / out</th>
                     <th>Est. cost</th>
                     <th>Last activity</th>
@@ -230,7 +243,7 @@ export default function AdminDashboard() {
           )}
         </section>
 
-        <section className={styles.panel}>
+        <section id="history" className={styles.panel}>
           <div className={styles.panelHeader}>
             <div>
               <h2>Recent activity</h2>

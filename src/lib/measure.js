@@ -1,3 +1,4 @@
+import { trace } from "./trace.mjs";
 import { after } from "next/server";
 import { getDatabase } from "./database";
 
@@ -5,14 +6,22 @@ import { getDatabase } from "./database";
 export function measure(feature, handler) {
   return async function measured(request) {
     const start = performance.now();
+    const ctx = {feature, calls:0, cost:0};
     let status = 500;
     try {
-      const response = await handler(request);
+      const response = await trace.run(ctx,handler,request);
       status = response.status;
       return response;
     } finally {
       const ms = Math.round(performance.now() - start);
       recordMetric(feature,status,ms);
+      if (ctx.userId) after(async () => {
+        try {
+          await getDatabase()`INSERT INTO projectpilot_events(user_id,feature,status,retries,cost)
+            SELECT id,${feature},${status},${Math.max(0,ctx.calls-1)},${ctx.cost}
+            FROM neon_auth."user" WHERE id::text=${ctx.userId}`;
+        } catch {console.warn("Account event unavailable",feature);}
+      });
     }
   };
 }

@@ -1,3 +1,4 @@
+import { trace } from "./trace.mjs";
 import { GoogleGenAI } from "@google/genai";
 import fs from "fs";
 import path from "path";
@@ -134,6 +135,8 @@ export async function executeWithKeyRotation(taskFn, headerKey = null) {
     const client = new GoogleGenAI({ apiKey });
 
     try {
+      const ctx=trace.getStore();
+      if(ctx) ctx.calls++;
       const result = await taskFn(client, apiKey, keyIndex);
       // Key succeeded! Update current active key to this working key
       currentKeyIndex = keyIndex;

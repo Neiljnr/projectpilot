@@ -96,7 +96,7 @@ export default function Account({
                 {accountError}
               </p>
             )}
-            {accountMode === "sign-up" && <p className="upload-help">Free beta for 25 students. Read the <a className="info-link" href="/terms" target="_blank" rel="noopener">beta terms</a> and <a className="info-link" href="/privacy" target="_blank" rel="noopener">privacy notice</a>.</p>}
+            {accountMode === "sign-up" && <p className="upload-help">Free beta for 25 students. New accounts join the waiting list. AI tools require approval. Read the <a className="info-link" href="/terms" target="_blank" rel="noopener">beta terms</a> and <a className="info-link" href="/privacy" target="_blank" rel="noopener">privacy notice</a>.</p>}
             {accountNotice && (
               <p role="status" style={{ color: "var(--emerald-400)", fontSize: "0.88rem", marginBottom: "14px" }}>
                 {accountNotice}
